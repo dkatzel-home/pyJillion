@@ -56,3 +56,15 @@ def test_merge_regions():
     assert merge_regions([r1, r3]) == [Region(1, 8)]
     assert merge_regions([r2, r3]) == [Region(4, 8)]
     assert merge_regions([r1, r4]) == [r1, r4]
+
+def test_merge_regions_empty():
+    assert merge_regions([]) == []  
+
+def test_starts_before_and_ends_after():
+    r1 = Region(1, 5)
+    r2 = Region(4, 6)
+    
+    assert r1.starts_before(r2) is True
+    assert r1.ends_after(r2) is False
+    assert r2.starts_before(r1) is False
+    assert r2.ends_after(r1) is True

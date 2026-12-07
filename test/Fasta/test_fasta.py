@@ -39,6 +39,18 @@ def test_fasta_file_parser_generator_with_exclude_ids(tmpdir):
         FastaRecord("seq2", "TTTT", None),
     ]
     assert received_records == expected_records
+
+def test_fasta_file_parser_generator_with_filter(tmpdir):
+    fasta_path = Path(tmpdir) / "test.fasta"
+    fasta_path.write_text(">seq1 description\nACGT\n>seq2\nTTTTACGTGTGTACNTACGT\n")
+    def filter_func(record: FastaRecord) -> bool:
+        return len(record) > 4
+    received_records = list(filter(filter_func, iterate_fasta_records(fasta_path)))
+    
+    expected_records = [
+        FastaRecord("seq2", "TTTTACGTGTGTACNTACGT", None),
+    ]
+    assert received_records == expected_records
 def test_count_records(tmpdir):  
     fasta_path = Path(tmpdir) / "test.fasta"
     fasta_path.write_text(">seq1 description\nACGT\n>seq2\nTTTT\n")

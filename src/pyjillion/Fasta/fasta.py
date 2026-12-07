@@ -2,7 +2,7 @@
 
 from pyjillion.nuc import NucleotideSequence
 from pyjillion.region import Region
-from typing import Any, Iterator, Protocol, TypeAlias
+from typing import Any, Callable, Iterator, Protocol, TypeAlias
 from collections.abc import Generator, Set
 from pathlib import Path
 import queue
@@ -24,6 +24,8 @@ class FastaRecord:
         return self.id == other.id and self.comment == other.comment and self.sequence == other.sequence
     def __repr__(self):
         return f"FastaRecord(id={self.id}, comment={self.comment}, sequence={self.sequence})"
+    def __len__(self):
+        return len(self.sequence)
 class FastaVisitorCallback(Protocol):
     def halt(self):
         ...
@@ -154,7 +156,7 @@ class FastaRecordGenerator:
 
 class YieldingFastaVisitor(FastaVisitor, FastaRecordVisitor):
 
-    def __init__(self, queue:queue.Queue):
+    def __init__(self,queue: queue.Queue):
         self.current_record_visitor = None
         self.queue = queue
 
@@ -169,7 +171,8 @@ class YieldingFastaVisitor(FastaVisitor, FastaRecordVisitor):
         self.current_sequence += seq
 
     def visit_record_end(self):
-        self.queue.put(FastaRecord(self.current_id, self.current_sequence, self.current_comment))
+        record = FastaRecord(self.current_id, self.current_sequence, self.current_comment)
+        self.queue.put(record)
         
     
     def visit_end(self):
@@ -181,8 +184,13 @@ class YieldingFastaVisitor(FastaVisitor, FastaRecordVisitor):
 
 def iterate_fasta_records(path: Path, 
                           include_ids: Set[str]| None = None,
-                          exclude_ids: Set[str]| None = None):
-    return FastaRecordGenerator(FastaFileParser(path), include_ids=include_ids, exclude_ids=exclude_ids)
+                          
+                          exclude_ids: Set[str]| None = None,
+                          ):
+ 
+    return FastaRecordGenerator(FastaFileParser(path), \
+                                include_ids=include_ids, \
+                                    exclude_ids=exclude_ids)
 
     
     

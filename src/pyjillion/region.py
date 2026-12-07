@@ -50,6 +50,24 @@ class Region:
         if not isinstance(other, Region):
             return NotImplemented
         return self.start == other.start and self.end == other.end and self.coordinate_system == other.coordinate_system
+    def __iter__(self):
+        return iter(self.as_range())
+    
+    def __contains__(self, offset: int) -> bool:
+        return offset >= self.start and offset <= self.end
+    
+    def starts_before(self, other: Region | int) -> bool:
+        if isinstance(other, Region):
+            return self.start < other.start
+        else:
+            return self.start < other
+        
+    def ends_after(self, other: Region | int) -> bool:
+        if isinstance(other, Region):
+            return self.end > other.end
+        else:
+            return self.end > other
+    
 
 def merge_regions(regions: list[Region]) -> list[Region]:
     if not regions:
@@ -57,16 +75,13 @@ def merge_regions(regions: list[Region]) -> list[Region]:
 
     # Sort regions by start position
     sorted_regions = sorted(regions, key=lambda r: (r.start, len(r)))
-    print(f"Sorted regions: {sorted_regions}\n")
     merged = [sorted_regions[0]]
 
     for current in sorted_regions[1:]:
         last = merged[-1]
-        print(f"Current region: {current} : last : {last} : Merged regions: {merged}\n")
         if last.intersects(current) or last.end + 1 == current.start:
             # Merge the two regions
             merged[-1] = Region(start=last.start, end=max(last.end, current.end), coordinate_system=last.coordinate_system)
         else:
             merged.append(current)
-    print(f"Final Merged regions: {merged}\n")
     return merged

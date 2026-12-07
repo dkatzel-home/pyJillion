@@ -1,8 +1,7 @@
 [project]
 name = "pyjillion"
 version = "0.1.0"
-description = "This is a Python port of the a subset of classes and functionalities of
-the Java Bioinformatics Library called Jillion"
+description = "This is a Python port of the a subset of classes and functionalities of the Java Bioinformatics Library called Jillion"
 readme = "README.md"
 authors = [
     { name = "Daniel Katzel", email = "dkatzel@gmail.com" }
