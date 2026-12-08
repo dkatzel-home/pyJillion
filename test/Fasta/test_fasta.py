@@ -19,6 +19,27 @@ def test_fasta_file_parser_generator(tmpdir):
         FastaRecord("seq2", "TTTT", None),
     ]
     assert received_records == expected_records
+def test_fasta_list_comprehension(tmpdir):
+    fasta_path = Path(tmpdir) / "test.fasta"
+    fasta_path.write_text(">seq1 description\nACGT\n>seq2\nTTTT\n")
+
+    received_records = [r for r in iterate_fasta_records(fasta_path)]
+    expected_records = [
+        FastaRecord("seq1", "ACGT", "description"),
+        FastaRecord("seq2", "TTTT", None),
+    ]
+    assert received_records == expected_records
+
+def test_fasta_dict_comprehension(tmpdir):
+    fasta_path = Path(tmpdir) / "test.fasta"
+    fasta_path.write_text(">seq1 description\nACGT\n>seq2\nTTTT\n")
+
+    received_records = {r.id:r for r in iterate_fasta_records(fasta_path)}
+    expected_records = {
+        "seq1": FastaRecord("seq1", "ACGT", "description"),
+        "seq2": FastaRecord("seq2", "TTTT", None),
+    }
+    assert received_records == expected_records
 
 def test_fasta_file_parser_generator_with_include_ids(tmpdir):
     fasta_path = Path(tmpdir) / "test.fasta"

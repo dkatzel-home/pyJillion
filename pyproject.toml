@@ -7,7 +7,9 @@ authors = [
     { name = "Daniel Katzel", email = "dkatzel@gmail.com" }
 ]
 requires-python = ">=3.9"
-dependencies = []
+dependencies = [
+    "smart-open[all]>=7.5.0",
+]
 
 [project.scripts]
 pyjillion = "pyjillion:main"

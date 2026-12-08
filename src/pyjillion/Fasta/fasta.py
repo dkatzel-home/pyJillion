@@ -7,6 +7,7 @@ from collections.abc import Generator, Set
 from pathlib import Path
 import queue
 import threading
+from pyjillion.utils import open_file
 
 class FastaRecord:
     def __init__(self, id, sequence, comment=None):
@@ -71,7 +72,7 @@ class FastaFileParser(FastaParser):
     def __init__(self, path: Path):
         self.path = path
     def parse(self, visitor: FastaVisitor):
-        with open(self.path, "r") as f:
+        with open_file(self.path, "rt") as f:
             current_record_visitor = None
             callback = SimpleCallback()
             
