@@ -7,8 +7,8 @@ from collections.abc import Generator, Set, Iterable
 from pathlib import Path
 import queue
 import threading
-from pyjillion.utils import open_file
-import textwrap
+from pyjillion.utils import open_file, NewLineType
+
 
 class FastaRecord:
     def __init__(self, id, sequence, comment=None):
@@ -198,7 +198,11 @@ def iterate_fasta_records(path: Path,
 
     
 class FastaWriter(Protocol):
-    def __init__(self, path: str, bases_per_line=80, new_line="\n"):
+    def __init__(self, path: str, bases_per_line=80, new_line: NewLineType =NewLineType.UNIX):
+        if bases_per_line < 1:
+            raise ValueError("bases per line must be positive number")
+        if not isinstance(new_line, NewLineType):
+            raise ValueError("new_line value must be NewLineType")
         self.path = path
         self.is_open = True
         self.bases_per_line=bases_per_line
@@ -225,9 +229,14 @@ class FastaWriter(Protocol):
         self.fh.write(f">{record.id}")
         if record.comment is not None and record.comment !="":
             self.fh.write(f" {record.comment}")
-        self.fh.write(self.new_line)
-        self.fh.write(self.new_line.join(textwrap.wrap(record.sequence, width=50, break_long_words=False, break_on_hyphens=False)))
-        self.fh.write(self.new_line)
+        self.fh.write(self.new_line.value)
+
+        seq_text = str(record.sequence)
+        chunks = [seq_text[i:i + self.bases_per_line] for i in range(0, len(seq_text), self.bases_per_line)]
+        for line in chunks:
+            self.fh.write(line)
+            self.fh.write(self.new_line.value)
+        
 
     
    

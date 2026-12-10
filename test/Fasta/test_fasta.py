@@ -1,6 +1,9 @@
 import pytest
+from pytest import fail
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from test.helpers import generate_random_sequence
+from pyjillion.utils import NewLineType
 
 from pyjillion.Fasta.fasta import FastaFileParser, FastaWriter, FastaRecord, FastaVisitor, iterate_fasta_records
 
@@ -134,7 +137,7 @@ def test_fasta_writer_different_new_line(tmpdir):
 
     received_records = list(iterate_fasta_records(fasta_path))
     out_path = tmpdir/"out.fasta"
-    with FastaWriter(out_path, new_line="\r\n") as sut:
+    with FastaWriter(out_path, new_line=NewLineType.WINDOWS) as sut:
         sut.writeAll(received_records)
 
     reparsed_records = list(iterate_fasta_records(fasta_path))
@@ -146,3 +149,42 @@ def test_fasta_writer_different_new_line(tmpdir):
         written_text = "".join(f.readlines())
 
         assert written_text == input_text.replace("\n", "\r\n")
+
+def test_fasta_writer_long_seqs(tmpdir):
+    record1 = FastaRecord("seq1", generate_random_sequence())
+    record2 = FastaRecord("seq2", generate_random_sequence())
+    
+
+    out_path = tmpdir/"out.fasta"
+    with FastaWriter(out_path) as sut:
+        sut.write(record1)
+        sut.write(record2)
+
+    
+
+    with open(out_path, "r", encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            assert len(line) <= 80
+
+def test_fasta_writer_set_width(tmpdir):
+    record1 = FastaRecord("seq1", generate_random_sequence())
+    record2 = FastaRecord("seq2", generate_random_sequence())
+    
+
+    out_path = tmpdir/"out.fasta"
+    with FastaWriter(out_path, bases_per_line=50) as sut:
+        sut.write(record1)
+        sut.write(record2)
+
+    
+
+    with open(out_path, "r", encoding="utf-8") as f:
+        for line in f.read().splitlines():
+            assert len(line) <= 50
+
+def test_fasta_writer_invalid_newLineType(tmpdir):
+   
+    out_path = tmpdir/"out.fasta"
+    with pytest.raises(ValueError):
+        with FastaWriter(out_path, new_line="\n") as sut:
+            sut.write(FastaRecord("seq1", generate_random_sequence()))
