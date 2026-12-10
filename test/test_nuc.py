@@ -21,7 +21,6 @@ def test_nucleotide_from_string():
     assert Nucleotide.from_string("D") == Nucleotide.D
     assert Nucleotide.from_string("H") == Nucleotide.H
     assert Nucleotide.from_string("V") == Nucleotide.V
-    assert Nucleotide.from_string("X") == Nucleotide.X
 
 def test_unknown_nucleotide():
     assert Nucleotide.from_string("Z") is None
@@ -68,7 +67,6 @@ def test_isGap(n, expected):
         (Nucleotide.D, True),
         (Nucleotide.H, True),
         (Nucleotide.V, True),
-        (Nucleotide.X, True),
     ],
 )
 def test_isAmbiguity(n, expected):
@@ -93,7 +91,6 @@ def test_isAmbiguity(n, expected):
         (Nucleotide.D, Nucleotide.H),
         (Nucleotide.H, Nucleotide.D),
         (Nucleotide.V, Nucleotide.B),
-        (Nucleotide.X, Nucleotide.X),
     ],
 )
 def test_complement(n, expected):

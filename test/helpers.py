@@ -1,0 +1,23 @@
+
+import random
+from pyjillion.nuc import Nucleotide, DefaultNucleotideSequence, NucleotideSequence
+
+def generate_random_sequence(length=100, include_ambiguities=False, include_gaps=False)-> NucleotideSequence:
+    choices = []
+    for n in Nucleotide:
+        should_include=False
+        if n.is_ambiguity():
+            should_include = include_ambiguities
+            
+        elif n.is_gap():
+            should_include = include_gaps
+        else:
+            should_include=True
+
+        if should_include:
+            choices.append(n)
+    seq = [None] * length
+    for i in range(0, length):
+        seq[i]=(random.choices(choices)[0])
+
+    return DefaultNucleotideSequence(seq)

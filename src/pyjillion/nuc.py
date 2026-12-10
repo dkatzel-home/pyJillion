@@ -20,7 +20,6 @@ class Nucleotide(Enum):
     D = "D"
     H = "H"
     V = "V"
-    X = "X"
 
     
     @classmethod
@@ -61,7 +60,6 @@ _REVERSE_COMPLEMENT_MAPPING = {
                 Nucleotide.D: Nucleotide.H,
                 Nucleotide.H: Nucleotide.D,
                 Nucleotide.V: Nucleotide.B,
-                Nucleotide.X: Nucleotide.X,
             }
 
 @runtime_checkable
