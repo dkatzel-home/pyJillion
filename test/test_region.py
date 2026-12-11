@@ -12,16 +12,11 @@ def test_coordinate_system_get_end():
     assert CoordinateSystem.RESIDUE_BASED.get_end(5) == 4
     assert CoordinateSystem.SPACED_BASED.get_end(5) == 4
 
-def test_coordinate_system_as_range():
-    assert CoordinateSystem.ZERO_BASED.as_range(3, 5) == range(3, 6)
-    assert CoordinateSystem.RESIDUE_BASED.as_range(3, 5) == range(2, 5)
-    assert CoordinateSystem.SPACED_BASED.as_range(3, 5) == range(3, 5)
-
 
 def test_as_range():
-    assert CoordinateSystem.ZERO_BASED.as_range(3, 5) == range(3, 6)
-    assert CoordinateSystem.RESIDUE_BASED.as_range(3, 5) == range(2, 5)
-    assert CoordinateSystem.SPACED_BASED.as_range(3, 5) == range(3, 5)
+    assert Region(3,5).as_range() == range(3, 6)
+    assert Region(3,5, coordinate_system=CoordinateSystem.RESIDUE_BASED).as_range() == range(2, 5)
+    assert Region(3,5, coordinate_system=CoordinateSystem.SPACED_BASED).as_range() == range(3, 5)
 
 def test_region_intersects():
     r1 = Region(1, 5)
@@ -68,3 +63,46 @@ def test_starts_before_and_ends_after():
     assert r1.ends_after(r2) is False
     assert r2.starts_before(r1) is False
     assert r2.ends_after(r1) is True
+
+@pytest.mark.parametrize("a,expected", [
+    (Region(0, 5), 6),
+    (Region(2, 5), 4),
+    (Region(0, 0), 1),
+    (Region(0, -1), 0),
+    (Region(1,10), 10),
+    (Region(1,10, coordinate_system=CoordinateSystem.RESIDUE_BASED), 10),
+    (Region(1,10, coordinate_system=CoordinateSystem.SPACED_BASED), 9)
+])
+def test_len(a: Region, expected):
+    assert len(a) == expected
+
+@pytest.mark.parametrize("a,b,intersection", [
+    (Region(1, 5), Region(1,5), Region(1,5)),
+    (Region(2, 5), Region(2,10), Region(2,5)),
+    (Region(0, 0), Region(5,10), Region(0,-1)),
+    (Region(1, 10), Region(5,10), Region(5,10)),
+    (Region(5, 10), Region(1,10), Region(5,10)),
+    (Region(1, 10), Region(2,8), Region(2,8)),
+    
+],
+ ids=repr)
+def test_intersection(a: Region, b:Region, intersection: Region):
+    assert a.intersection(b) == intersection
+
+def test_default_format_uses_residue():
+    region = Region(1,5)
+   
+    assert f"{region}" == "2..6"
+
+def test_formatting():
+    region = Region(1,5)
+   
+    assert f"{region:bz}" == "1"
+    assert f"{region:ez}" == "5"
+    assert f"{region:br}" == "2"
+    assert f"{region:er}" == "6"
+    assert f"{region:bs}" == "1"
+    assert f"{region:es}" == "6"
+
+    assert f"[ {region:br}..{region:er} ]" == "[ 2..6 ]"
+    assert f"[ {region:br} - {region:er} ]" == "[ 2 - 6 ]"
