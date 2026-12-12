@@ -1,6 +1,9 @@
 
 from enum import Enum, auto
-
+import re
+from collections.abc import Iterable
+from functools import lru_cache
+from .utils import is_iterable_instance
 
 class CoordinateSystem(Enum):
     ZERO_BASED = auto()
@@ -45,7 +48,7 @@ class CoordinateSystem(Enum):
             return zero_based + 1
         else:
             raise ValueError("Unknown coordinate system")
-    
+
 class Region:
     def __init__(self, start, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED):
         self.start = coordinate_system.get_start(start)
@@ -53,8 +56,16 @@ class Region:
         if(end < start-1):
             raise ValueError(f"End position {end} cannot make a negative length from start position {start}")
 
+    @classmethod
+    @lru_cache(maxsize=1024)
+    def of(cls, start, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED) -> Region:
+        """Return Cached Region Objects instead of creating new ones. """
+        return cls(start, end,coordinate_system)
+
+    def __hash__(self) -> int:
+        return hash((self.start, self.end))
     def as_range(self) -> range:
-        # rememger python range end is exclusive
+        # remember python range end is exclusive
         return range(self.start, self.end+1)
     def intersects(self, other: 'Region') -> bool:
         return not (self.end < other.start or self.start > other.end)
@@ -64,6 +75,9 @@ class Region:
         return self.end - self.start + 1
     def is_empty(self) -> bool:
         return len(self) <= 0
+    def is_not_empty(self)->bool:
+        return not self.is_empty()
+    
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Region):
             return NotImplemented
@@ -111,7 +125,38 @@ class Region:
             return "%d" % CoordinateSystem.SPACED_BASED.get_local_end(self.end)
         return f"{self.start +1}..{self.end +1}"
 
-
+    def is_sub_region_of(self, other:Region) -> bool:
+        return self.start >= other.start and self.end <= other.end
+    def shift(self, amount:int) -> Region:
+        return Region(self.start+amount, self.end+amount)
+    def complement(self, other:Region)-> list[Region]:
+        """Get the List of Regions that represents `this - other`
+            This is similar to the 
+            Set of all coordinates that don't intersect"""
+        intersection = self.intersection(other)
+        if intersection.is_empty():
+            return [self]
+        complemented_regions = []
+        before_other = Region(self.start, intersection.start-1)
+        if before_other.is_not_empty():
+            complemented_regions.append(before_other)
+        after_other = Region(intersection.end+1, self.end)
+        if after_other.is_not_empty():
+            complemented_regions.append(after_other)
+        return merge_regions(complemented_regions)
+    
+def parse_region(text:str, coordinate_system=CoordinateSystem.ZERO_BASED)-> Region:
+     match1 = re.match(r"(-?\d+)\s*\.\.\s*(-?\d+)", text)
+     if match1:
+         return Region(int(match1.group(1)), int(match1.group(2)), coordinate_system=coordinate_system)
+     match1 = re.match(r"(-?\d+)\s*-\s*(-?\d+)", text)
+     if match1:
+        return Region(int(match1.group(1)), int(match1.group(2)), coordinate_system=coordinate_system)
+     match1 = re.match(r"(-?\d+)\s*,\s*(-?\d+)", text)
+     if match1:
+        return Region(int(match1.group(1)), int(match1.group(2)), coordinate_system=coordinate_system)
+     raise ValueError(f"could not parse region from {text}")
+     
 def merge_regions(regions: list[Region]) -> list[Region]:
     if not regions:
         return []
@@ -128,3 +173,24 @@ def merge_regions(regions: list[Region]) -> list[Region]:
         else:
             merged.append(current)
     return merged
+
+def create_inclusive_region(regions: Iterable[Region]) -> Region:
+    it = iter(regions)
+
+    begin = None
+    end = None
+    try:
+       first = next(it)
+       begin = first.start
+       end = first.end
+    except StopIteration:
+       # no elements
+       return Region(0,0)
+    for r in it:
+        if r.start < begin:
+            begin = r.start
+        if r.end > end:
+            end = r.end
+    return Region(begin, end)
+    
+       

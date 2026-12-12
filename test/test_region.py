@@ -1,6 +1,6 @@
 import pytest
 
-from pyjillion.region import CoordinateSystem, Region, merge_regions
+from pyjillion.region import CoordinateSystem, Region, merge_regions, parse_region, create_inclusive_region
 
 def test_coordinate_system_get_start():
     assert CoordinateSystem.ZERO_BASED.get_start(5) == 5
@@ -106,3 +106,63 @@ def test_formatting():
 
     assert f"[ {region:br}..{region:er} ]" == "[ 2..6 ]"
     assert f"[ {region:br} - {region:er} ]" == "[ 2 - 6 ]"
+@pytest.mark.parametrize("a,b,expected", [
+    (Region(1, 5), Region(1,5), True),
+    (Region(2, 5), Region(2,10), True),
+    (Region(2, 10), Region(2,5), False),
+    (Region(1, 10), Region(-10, 100), True),
+    
+],
+ ids=repr)
+def test_sub_region(a, b, expected):
+    assert expected == a.is_sub_region_of(b)
+
+@pytest.mark.parametrize("s, cs,expected", [
+    ("1..2", None, Region(1,2)),
+     ("1 .. 2", None, Region(1,2)),
+    ("1..2", CoordinateSystem.RESIDUE_BASED, Region(0,1)),
+    ("1..10", CoordinateSystem.SPACED_BASED, Region(1,9)),
+    ("-10..2", None, Region(-10,2)),
+])
+def test_parse(s, cs, expected):
+    if cs==None:
+        assert parse_region(s) == expected
+    else:
+        assert parse_region(s, coordinate_system=cs) == expected
+
+@pytest.mark.parametrize("l,expected", [
+    ([Region(1,5)], Region(1,5)),
+    ([Region(1,5), Region(2,10)], Region(1,10)),
+    ([Region(1,5), Region(8,10)], Region(1,10)),
+
+])
+def test_create_inclusive(l, expected):
+    assert create_inclusive_region(l) == expected
+
+@pytest.mark.parametrize("r,shift,expected", [
+    (Region(1,5), 5, Region(6,10)),
+    (Region(0,0), 5, Region(5,5)),
+    (Region(1,5), -2, Region(-1,3)),
+
+])
+def test_shift(r, shift, expected):
+    assert r.shift(shift) == expected
+
+@pytest.mark.parametrize("r,l,expected", [
+    (Region(1,5), Region(1,5), []),
+     (Region(1,5), Region(1,10), []),
+      (Region(1,10), Region(1,5), [Region(6,10)]),
+
+])
+def test_complement(r, l, expected):
+    assert r.complement(l) == expected
+
+def test_hashing():
+    regions = {Region(1,5), Region(4,7), Region(1,5)}
+    assert 2 == len(regions)
+
+def test_of_caches():
+    assert Region.of(1,5) is Region.of(1,5)
+     # arguments are cached not the returned value
+    assert Region.of(1,5) is not Region.of(1,5, coordinate_system=CoordinateSystem.ZERO_BASED)
+    assert Region.of(1,5) is not Region.of(2,6, coordinate_system=CoordinateSystem.RESIDUE_BASED)
