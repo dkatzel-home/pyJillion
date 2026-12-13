@@ -63,10 +63,10 @@ class RegionBuilder:
         self.end +=units
         return self
     def contract_begin(self, units:int):
-        self.begin -=units
+        self.begin +=units
         return self
     def contract_end(self, units:int):
-        self.end +=units
+        self.end -=units
         return self
     def shift(self, units:int):
         self.begin+=units
@@ -82,6 +82,9 @@ class RegionBuilder:
         return len(self) <= 0
     def is_not_empty(self)->bool:
         return not self.is_empty()
+    def as_range(self) -> range:
+        # remember python range end is exclusive
+        return range(self.begin, self.end+1)
     @classmethod
     def of_length(cls, length:int) -> RegionBuilder:
         """Create new Builder with begin value of 0 and given initial length """
