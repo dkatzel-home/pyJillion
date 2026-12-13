@@ -10,7 +10,7 @@ class CoordinateSystem(Enum):
     RESIDUE_BASED = auto()
     SPACED_BASED = auto()
 
-    def get_start(self, local: int) -> int:
+    def get_begin(self, local: int) -> int:
         if self == CoordinateSystem.ZERO_BASED:
             return local
         elif self == CoordinateSystem.RESIDUE_BASED:
@@ -19,7 +19,7 @@ class CoordinateSystem(Enum):
             return local
         else:
             raise ValueError("Unknown coordinate system")
-    def get_local_start(self, zero_based: int) -> int:
+    def get_local_begin(self, zero_based: int) -> int:
         if self == CoordinateSystem.ZERO_BASED:
             return zero_based
         elif self == CoordinateSystem.RESIDUE_BASED:
@@ -49,30 +49,73 @@ class CoordinateSystem(Enum):
         else:
             raise ValueError("Unknown coordinate system")
 
-class Region:
-    def __init__(self, start, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED):
-        self.start = coordinate_system.get_start(start)
+class RegionBuilder:
+    def __init__(self, begin, end,coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED):
+        self.begin = coordinate_system.get_begin(begin)
         self.end = coordinate_system.get_end(end)
-        if(end < start-1):
-            raise ValueError(f"End position {end} cannot make a negative length from start position {start}")
+        if(end < begin-1):
+            raise ValueError(f"End position {end} cannot make a negative length from begin position {begin}")
+        
+    def expand_begin(self, units:int):
+        self.begin -=units
+        return self
+    def expand_end(self, units:int):
+        self.end +=units
+        return self
+    def contract_begin(self, units:int):
+        self.begin -=units
+        return self
+    def contract_end(self, units:int):
+        self.end +=units
+        return self
+    def shift(self, units:int):
+        self.begin+=units
+        self.end +=units
+        return self
+    def build(self):
+        return Region.of(self.begin,self.end)
+    def __repr__(self):
+        return f"RegionBuilder(begin={self.begin}, end={self.end})"
+    def __len__(self) -> int:
+        return self.end - self.begin + 1
+    def is_empty(self) -> bool:
+        return len(self) <= 0
+    def is_not_empty(self)->bool:
+        return not self.is_empty()
+    @classmethod
+    def of_length(cls, length:int) -> RegionBuilder:
+        """Create new Builder with begin value of 0 and given initial length """
+        if length <0:
+            raise ValueError("length can not be negative")
+        return cls(0, length-1)
+
+
+class Region:
+    def __init__(self, begin, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED):
+        self.begin = coordinate_system.get_begin(begin)
+        self.end = coordinate_system.get_end(end)
+        if(end < begin-1):
+            raise ValueError(f"End position {end} cannot make a negative length from begin position {begin}")
 
     @classmethod
     @lru_cache(maxsize=1024)
-    def of(cls, start, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED) -> Region:
+    def of(cls, begin, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED) -> Region:
         """Return Cached Region Objects instead of creating new ones. """
-        return cls(start, end,coordinate_system)
+        return cls(begin, end,coordinate_system)
 
+    def to_builder(self):
+        return RegionBuilder(self.begin,self.end)
     def __hash__(self) -> int:
-        return hash((self.start, self.end))
+        return hash((self.begin, self.end))
     def as_range(self) -> range:
         # remember python range end is exclusive
-        return range(self.start, self.end+1)
+        return range(self.begin, self.end+1)
     def intersects(self, other: 'Region') -> bool:
-        return not (self.end < other.start or self.start > other.end)
+        return not (self.end < other.begin or self.begin > other.end)
     def __repr__(self):
-        return f"Region(start={self.start}, end={self.end})"
+        return f"Region(begin={self.begin}, end={self.end})"
     def __len__(self) -> int:
-        return self.end - self.start + 1
+        return self.end - self.begin + 1
     def is_empty(self) -> bool:
         return len(self) <= 0
     def is_not_empty(self)->bool:
@@ -81,18 +124,18 @@ class Region:
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Region):
             return NotImplemented
-        return self.start == other.start and self.end == other.end
+        return self.begin == other.begin and self.end == other.end
     def __iter__(self):
         return iter(self.as_range())
     
     def __contains__(self, offset: int) -> bool:
-        return offset >= self.start and offset <= self.end
+        return offset >= self.begin and offset <= self.end
     
     def starts_before(self, other: Region | int) -> bool:
         if isinstance(other, Region):
-            return self.start < other.start
+            return self.begin < other.begin
         else:
-            return self.start < other
+            return self.begin < other
         
     def ends_after(self, other: Region | int) -> bool:
         if isinstance(other, Region):
@@ -104,31 +147,31 @@ class Region:
             return self
         if other.is_empty():
             return other
-        intersection_start = max(self.start, other.start)
+        intersection_begin = max(self.begin, other.begin)
         intersection_end = min(self.end, other.end)
-        length = intersection_end - intersection_start +1
+        length = intersection_end - intersection_begin +1
         if length <= -1 :
             return Region(0,-1)
-        return Region(intersection_start, intersection_end)
+        return Region(intersection_begin, intersection_end)
     def __format__(self, format_spec: str) -> str:
         if format_spec =="bz":
-            return f"{self.start}"
+            return f"{self.begin}"
         if format_spec =="ez":
             return f"{self.end}"
         if format_spec =="br":
-            return "%d" % CoordinateSystem.RESIDUE_BASED.get_local_start(self.start)
+            return "%d" % CoordinateSystem.RESIDUE_BASED.get_local_begin(self.begin)
         if format_spec =="er":
             return "%d" % CoordinateSystem.RESIDUE_BASED.get_local_end(self.end)
         if format_spec =="bs":
-            return "%d" % CoordinateSystem.SPACED_BASED.get_local_start(self.start)
+            return "%d" % CoordinateSystem.SPACED_BASED.get_local_begin(self.begin)
         if format_spec =="es":
             return "%d" % CoordinateSystem.SPACED_BASED.get_local_end(self.end)
-        return f"{self.start +1}..{self.end +1}"
+        return f"{self.begin +1}..{self.end +1}"
 
     def is_sub_region_of(self, other:Region) -> bool:
-        return self.start >= other.start and self.end <= other.end
+        return self.begin >= other.begin and self.end <= other.end
     def shift(self, amount:int) -> Region:
-        return Region(self.start+amount, self.end+amount)
+        return Region(self.begin+amount, self.end+amount)
     def complement(self, other:Region)-> list[Region]:
         """Get the List of Regions that represents `this - other`
             This is similar to the 
@@ -137,7 +180,7 @@ class Region:
         if intersection.is_empty():
             return [self]
         complemented_regions = []
-        before_other = Region(self.start, intersection.start-1)
+        before_other = Region(self.begin, intersection.begin-1)
         if before_other.is_not_empty():
             complemented_regions.append(before_other)
         after_other = Region(intersection.end+1, self.end)
@@ -161,15 +204,15 @@ def merge_regions(regions: list[Region]) -> list[Region]:
     if not regions:
         return []
 
-    # Sort regions by start position
-    sorted_regions = sorted(regions, key=lambda r: (r.start, len(r)))
+    # Sort regions by begin position
+    sorted_regions = sorted(regions, key=lambda r: (r.begin, len(r)))
     merged = [sorted_regions[0]]
 
     for current in sorted_regions[1:]:
         last = merged[-1]
-        if last.intersects(current) or last.end + 1 == current.start:
+        if last.intersects(current) or last.end + 1 == current.begin:
             # Merge the two regions
-            merged[-1] = Region(start=last.start, end=max(last.end, current.end))
+            merged[-1] = Region(begin=last.begin, end=max(last.end, current.end))
         else:
             merged.append(current)
     return merged
@@ -181,14 +224,14 @@ def create_inclusive_region(regions: Iterable[Region]) -> Region:
     end = None
     try:
        first = next(it)
-       begin = first.start
+       begin = first.begin
        end = first.end
     except StopIteration:
        # no elements
        return Region(0,0)
     for r in it:
-        if r.start < begin:
-            begin = r.start
+        if r.begin < begin:
+            begin = r.begin
         if r.end > end:
             end = r.end
     return Region(begin, end)

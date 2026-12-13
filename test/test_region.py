@@ -3,9 +3,9 @@ import pytest
 from pyjillion.region import CoordinateSystem, Region, merge_regions, parse_region, create_inclusive_region
 
 def test_coordinate_system_get_start():
-    assert CoordinateSystem.ZERO_BASED.get_start(5) == 5
-    assert CoordinateSystem.RESIDUE_BASED.get_start(5) == 4
-    assert CoordinateSystem.SPACED_BASED.get_start(5) == 5
+    assert CoordinateSystem.ZERO_BASED.get_begin(5) == 5
+    assert CoordinateSystem.RESIDUE_BASED.get_begin(5) == 4
+    assert CoordinateSystem.SPACED_BASED.get_begin(5) == 5
 
 def test_coordinate_system_get_end():
     assert CoordinateSystem.ZERO_BASED.get_end(5) == 5
