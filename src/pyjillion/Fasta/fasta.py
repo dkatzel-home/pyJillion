@@ -8,7 +8,7 @@ from pathlib import Path
 import queue
 import threading
 from pyjillion.utils import open_file, NewLineType
-
+from typing import IO
 
 class FastaRecord:
     def __init__(self, id, sequence, comment=None):
@@ -73,7 +73,7 @@ class FastaFileParser(FastaParser):
     def __init__(self, path: Path):
         self.path = path
     def parse(self, visitor: FastaVisitor):
-        with open_file(self.path, "rt") as f:
+        with open_file(str(self.path), "rt") as f:
             current_record_visitor = None
             callback = SimpleCallback()
             
@@ -198,6 +198,11 @@ def iterate_fasta_records(path: Path,
 
     
 class FastaWriter(Protocol):
+    path : str
+    is_open: bool
+    bases_per_line: int
+    new_line: NewLineType
+    fh: IO[Any]
     def __init__(self, path: str, bases_per_line=80, new_line: NewLineType =NewLineType.UNIX):
         if bases_per_line < 1:
             raise ValueError("bases per line must be positive number")

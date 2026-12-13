@@ -2,6 +2,7 @@ from enum import Enum
 from typing import Iterator, Protocol, runtime_checkable
 
 from pyjillion.region import Region
+from pyjillion.offsets import Offsets
 
 class Nucleotide(Enum):
     A = "A"
@@ -23,13 +24,23 @@ class Nucleotide(Enum):
 
     
     @classmethod
-    def from_string(cls, label: str):
+    def from_string(cls, label: str)-> Nucleotide|None:
         try:
             return Nucleotide(label.upper())
         except ValueError:
             return None
 
-
+    @classmethod
+    def parse_string(cls, seq:str, default_value:None|Nucleotide=None)-> list[Nucleotide]:
+        l = []
+        for n in [c for c in seq if  not c.isspace()]:
+            
+            parsed = Nucleotide.from_string(n)
+            if parsed == None and default_value is not None:
+                parsed = default_value
+            if parsed:
+                l.append(parsed)
+        return l
     # Dunder method for custom string formatting
     def __str__(self) -> str:
         return self.value
@@ -66,7 +77,8 @@ _REVERSE_COMPLEMENT_MAPPING = {
 class NucleotideSequence(Protocol):
     def __len__(self) -> int:
         ...
-
+    def ungapped_length(self)-> int:
+        ...
     def __getitem__(self, index: int) -> Nucleotide:
         ...
 
@@ -90,6 +102,14 @@ class NucleotideSequence(Protocol):
         if not isinstance(other, NucleotideSequence):
             return NotImplemented
         return str(self) == str(other)
+    def to_builder(self) -> NucleotideSequenceBuilder:
+        ...
+    @classmethod
+    def of(cls, seq):
+            
+        return NucleotideSequenceBuilder(Nucleotide.parse_string(seq)).build()
+    
+
 
 class DefaultNucleotideSequence(NucleotideSequence):
     def __init__(self, sequence: list[Nucleotide]):
@@ -129,9 +149,98 @@ class DefaultNucleotideSequence(NucleotideSequence):
         return len(self) - self.num_gaps()
     def __str__(self) -> str:
         return "".join(str(n) for n in self._sequence)
-    @classmethod
-    def of(cls, seq):
-        list = [Nucleotide.from_string(c) for c in seq]
-        list = [n for n in list if n is not None]
-        return cls(list)
+    def to_builder(self) -> NucleotideSequenceBuilder:
+        return NucleotideSequenceBuilder(self._sequence.copy())
     
+    
+
+class _NoGapsNucleotideSequence(DefaultNucleotideSequence):
+    def __init__(self, sequence: list[Nucleotide]):
+        self._sequence = sequence
+            
+    def num_gaps(self) -> int:
+        return 0
+    def has_gaps(self) -> bool:
+        return False
+    def ungapped_length(self) -> int:
+        return self.__len__()
+    
+class _ACGTOnlyNucleotideSequence(DefaultNucleotideSequence):
+    def __init__(self, sequence: list[Nucleotide]):
+        self._sequence = sequence
+            
+    def num_gaps(self) -> int:
+        return 0
+    def has_gaps(self) -> bool:
+        return False
+    def ungapped_length(self) -> int:
+        return self.__len__()
+    def has_ns(self) -> bool:
+        return False
+    def num_ns(self) -> int:
+        return 0
+
+class NucleotideSequenceBuilder:
+    def __init__(self, sequence: list[Nucleotide] = []):
+        self.sequence = sequence
+        self.gaps=Offsets([])
+        self.amb =Offsets([])
+        self.ns =Offsets([])
+        self._updateStats(sequence)
+
+
+    def append(self,base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
+        if isinstance(base, Nucleotide):
+            return self._appendNuc(base)
+        if isinstance(base, list):
+            return self._appendList(base)
+        if isinstance(base, str):
+            return self._appendStr(base)
+        raise ValueError(f"unknown type to append {base}")
+    
+    def _appendStr(self,base:str) -> NucleotideSequenceBuilder:
+        return self._appendList(Nucleotide.parse_string(base))
+    def _appendNuc(self,base:Nucleotide) -> NucleotideSequenceBuilder:
+        self._updateStats([base], shift=len(self.sequence))
+        self.sequence.append(base)
+        return self
+    
+    def _appendList(self,base:list[Nucleotide]) -> NucleotideSequenceBuilder:
+        self._updateStats(base, shift=len(self.sequence))
+       
+        self.sequence.extend(base)
+        return self
+    
+    def _updateStats(self, s:list[Nucleotide], shift=0, shift_downstream=False):
+        gaps=[]
+        ns=[]
+        amb =[]
+        for i, n in enumerate(s):
+            if n.is_gap():
+                gaps.append(i+shift)
+            elif n == Nucleotide.N:
+                ns.append(i+shift)
+            elif n.is_ambiguity():
+                amb.append(i+shift)
+        if shift_downstream:
+            for g in gaps:
+                self.gaps.add_and_shift(g)
+            for n in ns:
+                self.ns.add_and_shift(n)
+            for a in amb:
+                self.amb.add_and_shift(a)
+        else:
+            for g in gaps:
+                self.gaps.append(g)
+            for n in ns:
+                self.ns.append(n)
+            for a in amb:
+                self.amb.add(a)
+
+    def build(self) -> NucleotideSequence:
+        if len(self.gaps) == 0:
+            if len(self.amb) ==0 and len(self.ns) ==0:
+                return _ACGTOnlyNucleotideSequence(self.sequence)
+            return _NoGapsNucleotideSequence(self.sequence)
+        
+        return DefaultNucleotideSequence(self.sequence)

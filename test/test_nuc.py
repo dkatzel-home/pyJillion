@@ -1,6 +1,6 @@
 import pytest
 
-from pyjillion.nuc import Nucleotide, DefaultNucleotideSequence
+from pyjillion.nuc import Nucleotide, DefaultNucleotideSequence, NucleotideSequence
 from pyjillion.region import CoordinateSystem, Region
 
 
@@ -124,7 +124,7 @@ def test_seq_to_string_with_ns():
     ],
 )
 def test_seq_from_string(seq, expected):
-    seq = DefaultNucleotideSequence.of(seq)
+    seq = NucleotideSequence.of(seq)
     assert str(seq) == expected
 @pytest.mark.parametrize(
     "seq, expected",
@@ -137,7 +137,7 @@ def test_seq_from_string(seq, expected):
     ],
 )
 def test_ungapped_length(seq, expected):
-    assert DefaultNucleotideSequence.of(seq).ungapped_length() == expected
+    assert NucleotideSequence.of(seq).ungapped_length() == expected
 @pytest.mark.parametrize(
     "seq, expected",
     [
@@ -149,7 +149,7 @@ def test_ungapped_length(seq, expected):
     ],
 )
 def test_length(seq, expected):
-    assert len(DefaultNucleotideSequence.of(seq)) == expected
+    assert len(NucleotideSequence.of(seq)) == expected
 
 
 @pytest.mark.parametrize(
@@ -162,7 +162,7 @@ def test_length(seq, expected):
     ]
 )
 def test_equality(seq):
-    assert DefaultNucleotideSequence.of(seq) == DefaultNucleotideSequence.of(seq)
+    assert NucleotideSequence.of(seq) == NucleotideSequence.of(seq)
 
 @pytest.mark.parametrize(
     "seq, expected",
@@ -175,26 +175,26 @@ def test_equality(seq):
     ],
 )
 def test_reverseComplement(seq, expected):
-    assert DefaultNucleotideSequence.of(seq).reverse_complement() == DefaultNucleotideSequence.of(expected)
+    assert NucleotideSequence.of(seq).reverse_complement() == NucleotideSequence.of(expected)
 
 def test_iterator():
-    seq = DefaultNucleotideSequence.of("ACGT")
+    seq = NucleotideSequence.of("ACGT")
     assert [str(n) for n in seq] == ["A", "C", "G", "T"]
 
 def test_ungap():
-    seq = DefaultNucleotideSequence.of("A-CGT")
+    seq = NucleotideSequence.of("A-CGT")
     assert str(seq.ungap()) == "ACGT"
-    seq = DefaultNucleotideSequence.of("ACGT")
+    seq = NucleotideSequence.of("ACGT")
     assert str(seq.ungap()) == "ACGT"
-    seq = DefaultNucleotideSequence.of("A--CGT")
+    seq = NucleotideSequence.of("A--CGT")
     assert str(seq.ungap()) == "ACGT"
-    seq = DefaultNucleotideSequence.of("A--C--GT")
+    seq = NucleotideSequence.of("A--C--GT")
     assert str(seq.ungap()) == "ACGT"
-    seq = DefaultNucleotideSequence.of("A--C--G--T")
+    seq = NucleotideSequence.of("A--C--G--T")
     assert str(seq.ungap()) == "ACGT"
 
 def test_trim_default_is_zero_based():
-    seq = DefaultNucleotideSequence.of("ACGT")
+    seq = NucleotideSequence.of("ACGT")
     region = Region(1, 3)
     assert str(seq.trim(region)) == "CGT"
     region = Region(0, 3)
@@ -209,7 +209,7 @@ def test_trim_default_is_zero_based():
     assert str(seq.trim(region)) == "C"
 
 def test_trim_zero_based():
-    seq = DefaultNucleotideSequence.of("ACGT")
+    seq = NucleotideSequence.of("ACGT")
     region = Region(1, 3, coordinate_system=CoordinateSystem.ZERO_BASED)
     assert str(seq.trim(region)) == "CGT"
     region = Region(0, 3, coordinate_system=CoordinateSystem.ZERO_BASED)
@@ -224,7 +224,7 @@ def test_trim_zero_based():
     assert str(seq.trim(region)) == "C"
 
 def test_trim_Residue_Based():
-    seq = DefaultNucleotideSequence.of("ACGT")
+    seq = NucleotideSequence.of("ACGT")
     region = Region(1, 3, coordinate_system=CoordinateSystem.RESIDUE_BASED)
     assert str(seq.trim(region)) == "ACG"
     region = Region(1, 4, coordinate_system=CoordinateSystem.RESIDUE_BASED)
@@ -237,7 +237,7 @@ def test_trim_Residue_Based():
     assert str(seq.trim(region)) == "A"
 
 def test_trim_Space_Based():
-    seq = DefaultNucleotideSequence.of("ACGT")
+    seq = NucleotideSequence.of("ACGT")
     region = Region(1, 3, coordinate_system=CoordinateSystem.SPACED_BASED)
     assert str(seq.trim(region)) == "CG"
     region = Region(1, 4, coordinate_system=CoordinateSystem.SPACED_BASED)
@@ -248,3 +248,50 @@ def test_trim_Space_Based():
     assert str(seq.trim(region)) == "C"
     region = Region(1, 1, coordinate_system=CoordinateSystem.SPACED_BASED)
     assert str(seq.trim(region)) == ""
+@pytest.mark.parametrize(
+    "seq, expected",
+    [
+    ("ACGT", "ACGT"),
+    ("acgt", "ACGT"),
+    ("ACGT T", "ACGTT"),
+    ("ACGT\tT", "ACGTT"),
+    ("ACGT\nT", "ACGTT"),
+    ("ACGTXT", "ACGTT"),
+    ]
+)
+
+def test_parse(seq, expected):
+    l = Nucleotide.parse_string(seq)
+    s = []
+    for n in l:
+        s.append(str(n))
+    assert "".join(s) == expected
+
+@pytest.mark.parametrize(
+    "seq, expected",
+    [
+    ("ACGT", "ACGT"),
+    ("acgt", "ACGT"),
+    ("ACGT T", "ACGTT"),
+    ("ACGT\tT", "ACGTT"),
+    ("ACGT\nT", "ACGTT"),
+    ("ACGTXT", "ACGTNT"),
+    ]
+)
+
+def test_parse_convert_unparseable_to_N(seq, expected):
+    l = Nucleotide.parse_string(seq, default_value=Nucleotide.N)
+    s = []
+    for n in l:
+        s.append(str(n))
+    assert "".join(s) == expected
+
+def test_to_builder():
+    seq = NucleotideSequence.of("ACGT")
+
+    builder = seq.to_builder()
+    builder.append(Nucleotide.C)
+
+    seq2= builder.build()
+
+    assert str(seq2) == "ACGTC"
