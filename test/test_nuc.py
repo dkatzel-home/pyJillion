@@ -2,7 +2,7 @@ import pytest
 
 from pyjillion.nuc import Nucleotide, DefaultNucleotideSequence, NucleotideSequence
 from pyjillion.region import CoordinateSystem, Region
-
+from pyjillion.offsets import Offsets
 
 def test_nucleotide_from_string():
     assert Nucleotide.from_string("A") == Nucleotide.A
@@ -295,3 +295,73 @@ def test_to_builder():
     seq2= builder.build()
 
     assert str(seq2) == "ACGTC"
+
+def test_prepend_nuc():
+    seq = NucleotideSequence.of("ACGT")
+
+    builder = seq.to_builder()
+    builder.prepend(Nucleotide.C)
+
+    seq2= builder.build()
+
+    assert str(seq2) == "CACGT"
+
+def test_prepend_str():
+    seq = NucleotideSequence.of("ACGT")
+
+    builder = seq.to_builder()
+    builder.prepend("CTC")
+
+    seq2= builder.build()
+
+    assert str(seq2) == "CTCACGT"
+
+def test_prepend_list():
+    seq = NucleotideSequence.of("ACGT")
+
+    builder = seq.to_builder()
+    builder.prepend([Nucleotide.C, Nucleotide.T, Nucleotide.C])
+
+    seq2= builder.build()
+
+    assert str(seq2) == "CTCACGT"
+    assert 0 == seq2.num_gaps()
+    assert Offsets([]) == seq2.gap_offsets()
+
+def test_prepend_gaps():
+    seq = NucleotideSequence.of("ACGT")
+
+    builder = seq.to_builder()
+
+    builder.prepend([Nucleotide.C, Nucleotide.GAP, Nucleotide.C])
+
+    seq2= builder.build()
+
+    assert str(seq2) == "C-CACGT"
+    assert 1 == seq2.num_gaps()
+    assert Offsets([1]) == seq2.gap_offsets()
+
+@pytest.mark.parametrize(
+    "seq, expected",
+    [
+        ("ACGTT", []),
+        ("AC-GTT", [2]),
+        ("AC--GTT", [2,3]),
+        ("A-C-GT--T", [1,3,6,7]),
+    ]
+)
+def test_gap_offsets(seq, expected):
+    sut = NucleotideSequence.of(seq)
+    assert Offsets(expected) == sut.gap_offsets()
+
+def test_trimmed_gap_offsets():
+    sut = NucleotideSequence.of("A-C-GT--TGT-T")
+    seq2 = sut.trim(Region(2,10))
+    #C-GT--TGT
+    assert Offsets([1,4,5]) == seq2.gap_offsets()
+
+def test_trimmed_gap_offsets_builder():
+    sut = NucleotideSequence.of("A-C-GT--TGT-T")
+    seq2 = sut.to_builder().trim(Region(2,10)).build()
+    #C-GT--TGT
+    assert Offsets([1,4,5]) == seq2.gap_offsets()

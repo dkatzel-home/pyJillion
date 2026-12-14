@@ -90,6 +90,8 @@ class NucleotideSequence(Protocol):
         ...
     def has_gaps(self) -> bool:
         ...
+    def gap_offsets(self)-> Offsets:
+        ...
     def has_ns(self) -> bool:
         ...
     def num_ns(self) -> int:
@@ -155,6 +157,8 @@ class DefaultNucleotideSequence(NucleotideSequence):
 
     def has_gaps(self) -> bool:
         return len(self.gaps) >0
+    def gap_offsets(self) ->Offsets:
+        return self.gaps.copy()
     def has_ns(self) -> bool:
         return len(self.ns) >0
 
@@ -173,7 +177,9 @@ class DefaultNucleotideSequence(NucleotideSequence):
 class _NoGapsNucleotideSequence(DefaultNucleotideSequence):
     def __init__(self, sequence: list[Nucleotide]):
         self._sequence = sequence
-            
+
+    def gap_offsets(self) ->Offsets:
+        return Offsets([])
     def num_gaps(self) -> int:
         return 0
     def has_gaps(self) -> bool:
@@ -186,7 +192,9 @@ class _NoGapsNucleotideSequence(DefaultNucleotideSequence):
 class _ACGTOnlyNucleotideSequence(DefaultNucleotideSequence):
     def __init__(self, sequence: list[Nucleotide]):
         self._sequence = sequence
-            
+
+    def gap_offsets(self) ->Offsets:
+        return Offsets([])     
     def num_gaps(self) -> int:
         return 0
     def has_gaps(self) -> bool:
@@ -209,6 +217,27 @@ class NucleotideSequenceBuilder:
         self.ns =Offsets([])
         self._updateStats(sequence)
 
+    def __len__(self)->int :
+        return len(self.sequence)
+    
+    def trim(self, region:Region)->NucleotideSequenceBuilder:
+        if(region.is_empty()):
+            #no change?
+            return self
+        
+        # delete the downstream
+        self.gaps = self.gaps.intersection(region)
+        self.gaps.shift(-region.begin)
+
+        self.amb = self.amb.intersection(region)
+        self.amb.shift(-region.begin)
+
+        self.ns = self.ns.intersection(region)
+        self.ns.shift(-region.begin)
+
+        del self.sequence[region.end+1:]
+        del self.sequence[:region.begin]
+        return self
 
     def append(self,base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
         if isinstance(base, Nucleotide):
@@ -228,8 +257,41 @@ class NucleotideSequenceBuilder:
     
     def _appendList(self,base:list[Nucleotide]) -> NucleotideSequenceBuilder:
         self._updateStats(base, shift=len(self.sequence))
-       
+        
         self.sequence.extend(base)
+        return self
+
+    def prepend(self,base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
+        if isinstance(base, Nucleotide):
+            return self._prependNuc(base)
+        if isinstance(base, list):
+            return self._prependList(base)
+        if isinstance(base, str):
+            return self._prependStr(base)
+        raise ValueError(f"unknown type to append {base}")
+    
+    def _prependStr(self,base:str) -> NucleotideSequenceBuilder:
+        return self._prependList(Nucleotide.parse_string(base))
+    def _prependNuc(self,base:Nucleotide) -> NucleotideSequenceBuilder:
+        self._updateStats([base], shift=len(self.sequence))
+        self.sequence.insert(0, base)
+        return self
+    
+    def _prependList(self,base:list[Nucleotide]) -> NucleotideSequenceBuilder:
+        shift_amount = len(base)
+        self.gaps.shift(shift_amount)
+        self.ns.shift(shift_amount)
+        self.amb.shift(shift_amount)
+
+        for i, n in enumerate(base):
+            if n.is_gap():
+                self.gaps.add(i)
+            elif n == Nucleotide.N:
+                self.ns.add(i)
+            elif n.is_ambiguity():
+                self.amb.add(i)
+        
+        self.sequence[:0]=base
         return self
     
     def _updateStats(self, s:list[Nucleotide], shift=0, shift_downstream=False):
