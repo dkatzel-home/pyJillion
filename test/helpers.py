@@ -20,4 +20,4 @@ def generate_random_sequence(length=100, include_ambiguities=False, include_gaps
     for i in range(0, length):
         seq[i]=(random.choices(choices)[0])
 
-    return DefaultNucleotideSequence(seq)
+    return NucleotideSequence.from_list(seq)

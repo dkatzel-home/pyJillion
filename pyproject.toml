@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.9"
 dependencies = [
+    "more-itertools>=10.8.0",
     "smart-open[all]>=7.5.0",
 ]
 

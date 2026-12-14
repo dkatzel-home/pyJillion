@@ -95,7 +95,7 @@ class NucleotideSequence(Protocol):
     def num_ns(self) -> int:
         ...
     def trim(self, region: Region) -> NucleotideSequence:
-        return DefaultNucleotideSequence([self[i] for i in region.as_range()])
+        return NucleotideSequenceBuilder([self[i] for i in region.as_range()]).build()
     def ungap(self) -> NucleotideSequence:
         ...    
     def __eq__(self, other: object) -> bool:
@@ -106,18 +106,24 @@ class NucleotideSequence(Protocol):
         ...
     @classmethod
     def of(cls, seq):
-            
         return NucleotideSequenceBuilder(Nucleotide.parse_string(seq)).build()
+    @classmethod
+    def from_list(cls, seq: list[Nucleotide]):
+        return NucleotideSequenceBuilder(seq).build()
     
 
 
 class DefaultNucleotideSequence(NucleotideSequence):
-    def __init__(self, sequence: list[Nucleotide]):
+    def __init__(self, sequence: list[Nucleotide], gaps:Offsets, ns:Offsets, ambiguities:Offsets):
         self._sequence = sequence
+        self.gaps =gaps
+        self.ns = ns
+        self.ambiguities=ambiguities
 
     def __len__(self) -> int:
         return len(self._sequence)
 
+    
     def __getitem__(self, index: int) -> Nucleotide:
         return self._sequence[index]
 
@@ -127,23 +133,33 @@ class DefaultNucleotideSequence(NucleotideSequence):
             yield self._sequence[offset]
             offset += 1
     def reverse_complement(self) -> NucleotideSequence:
-        return DefaultNucleotideSequence([n.complement() for n in reversed(self._sequence)])
+        length = len(self)
+        rev_gaps = self.gaps.copy()
+        rev_gaps.reverse_coordinates(length)
+
+        rev_ns = self.ns.copy()
+        rev_ns.reverse_coordinates(length)
+
+        rev_ambs = self.ambiguities.copy()
+        rev_ambs.reverse_coordinates(length)
+
+        return DefaultNucleotideSequence([n.complement() for n in reversed(self._sequence)], rev_gaps, rev_ns, rev_ambs)
 
     def ungap(self) -> NucleotideSequence:
         if not self.has_gaps():
             return self
-        return DefaultNucleotideSequence([n for n in self if n != Nucleotide.GAP])
+        return _NoGapsNucleotideSequence([n for n in self if n != Nucleotide.GAP])
       
     def num_gaps(self) -> int:
-        return sum(1 for n in self._sequence if n == Nucleotide.GAP)
+        return len(self.gaps)
 
     def has_gaps(self) -> bool:
-        return any(n == Nucleotide.GAP for n in self._sequence)
+        return len(self.gaps) >0
     def has_ns(self) -> bool:
-        return any(n == Nucleotide.N for n in self._sequence)
+        return len(self.ns) >0
 
     def num_ns(self) -> int:
-        return sum(1 for n in self._sequence if n == Nucleotide.N)
+        return len(self.ns)
 
     def ungapped_length(self) -> int:
         return len(self) - self.num_gaps()
@@ -164,6 +180,8 @@ class _NoGapsNucleotideSequence(DefaultNucleotideSequence):
         return False
     def ungapped_length(self) -> int:
         return self.__len__()
+    def reverse_complement(self) -> NucleotideSequence:
+        return _NoGapsNucleotideSequence([n.complement() for n in reversed(self._sequence)])
     
 class _ACGTOnlyNucleotideSequence(DefaultNucleotideSequence):
     def __init__(self, sequence: list[Nucleotide]):
@@ -179,6 +197,9 @@ class _ACGTOnlyNucleotideSequence(DefaultNucleotideSequence):
         return False
     def num_ns(self) -> int:
         return 0
+    def reverse_complement(self) -> NucleotideSequence:
+
+        return _NoGapsNucleotideSequence([n.complement() for n in reversed(self._sequence)])
 
 class NucleotideSequenceBuilder:
     def __init__(self, sequence: list[Nucleotide] = []):
@@ -243,4 +264,4 @@ class NucleotideSequenceBuilder:
                 return _ACGTOnlyNucleotideSequence(self.sequence)
             return _NoGapsNucleotideSequence(self.sequence)
         
-        return DefaultNucleotideSequence(self.sequence)
+        return DefaultNucleotideSequence(self.sequence, self.gaps.copy(), self.ns.copy(), self.amb.copy())

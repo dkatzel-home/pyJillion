@@ -55,7 +55,7 @@ def test_add_and_shift():
     sut.add_and_shift(5)
 
     assert Offsets([1,2,4,5, 9, 11]) == sut
-    
+
 def test_add_and_shift_already_exists():
     sut = Offsets([1,2,4, 8, 10])
     sut.add_and_shift(4)
@@ -134,4 +134,22 @@ def test_shift(offsets, amount, expected):
     sut = Offsets(offsets)
     sut.shift(amount)
     assert sut ==Offsets(expected) 
+
+def test_copy():
+    sut1 = Offsets([1,2,3,4,5])
+
+    copy = sut1.copy()
+    copy.append(8)
+
+    assert Offsets([1,2,3,4,5]) == sut1
+    assert Offsets([1,2,3,4,5,8]) == copy
+
+def test_reverse_coords():
+    # A-AA-AA-AAA
+    # AAA-AA-AA-A
+
+    sut = Offsets([1,4,7])
+    sut.reverse_coordinates(10)
+
+    assert Offsets([3,6,9]) == sut
 

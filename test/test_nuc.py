@@ -98,15 +98,15 @@ def test_complement(n, expected):
 
 
 def test_seq_to_string():
-    seq = DefaultNucleotideSequence([Nucleotide.A, Nucleotide.C, Nucleotide.G, Nucleotide.T])
+    seq = NucleotideSequence.from_list([Nucleotide.A, Nucleotide.C, Nucleotide.G, Nucleotide.T])
     assert str(seq) == "ACGT"
 
 def test_seq_to_string_with_gaps():
-    seq = DefaultNucleotideSequence([Nucleotide.A, Nucleotide.GAP, Nucleotide.C, Nucleotide.G, Nucleotide.T])
+    seq = NucleotideSequence.from_list([Nucleotide.A, Nucleotide.GAP, Nucleotide.C, Nucleotide.G, Nucleotide.T])
     assert str(seq) == "A-CGT"
 
 def test_seq_to_string_with_ns():
-    seq = DefaultNucleotideSequence([Nucleotide.A, Nucleotide.N, Nucleotide.C, Nucleotide.G, Nucleotide.T])
+    seq = NucleotideSequence.from_list([Nucleotide.A, Nucleotide.N, Nucleotide.C, Nucleotide.G, Nucleotide.T])
     assert str(seq) == "ANCGT"
     
 @pytest.mark.parametrize(
@@ -175,7 +175,7 @@ def test_equality(seq):
     ],
 )
 def test_reverseComplement(seq, expected):
-    assert NucleotideSequence.of(seq).reverse_complement() == NucleotideSequence.of(expected)
+    assert str(NucleotideSequence.of(seq).reverse_complement()) == expected
 
 def test_iterator():
     seq = NucleotideSequence.of("ACGT")

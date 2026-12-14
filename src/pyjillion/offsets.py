@@ -3,8 +3,11 @@ import array
 from pyjillion.region import Region
 from bisect import bisect_left, insort_left
 from more_itertools import peekable
+import copy
+
 class Offsets:
     def __init__(self, values:list[int]):
+
         self.offsets = array.array('I', values)
 
     def __eq__(self, other:object):
@@ -19,6 +22,8 @@ class Offsets:
         return iter(self.offsets)
     def __getitem__(self, i:int):
         return self.offsets[i]
+    def copy(self) ->Offsets:
+        return Offsets([i for i in self.offsets])
     def clear(self):
         self.offsets.clear()
     def contains(self, o:int):
@@ -45,7 +50,13 @@ class Offsets:
         self.offsets.insert(left, v)
         for i, val in enumerate(self.offsets[left+1:]):
             self.offsets[i+left+1] = val +1
-
+    def reverse_coordinates(self, length:int):
+        """Reverse all the positions in this Offsets using the given sequence length.
+        This is used to flip the positions of a sequence when reverse complementing"""
+        
+        for i, v in enumerate(self.offsets):
+            self.offsets[i] = length-v
+        self.offsets.reverse()
     def shift(self, amount:int):
         """Shift all values by the given amount"""
         if(amount ==0):
