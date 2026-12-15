@@ -55,7 +55,7 @@ class Offsets:
         This is used to flip the positions of a sequence when reverse complementing"""
         
         for i, v in enumerate(self.offsets):
-            self.offsets[i] = length-v
+            self.offsets[i] = length-v-1
         self.offsets.reverse()
     def shift(self, amount:int):
         """Shift all values by the given amount"""
@@ -93,7 +93,8 @@ class Offsets:
             right = -right -2
         right = min(right, len(self.offsets))
         return Offsets(self.offsets[left:right+1].tolist())
-
+    def to_list(self):
+        return self.offsets.tolist()
     def ungap(self, gaps:Offsets):
         num_gaps = len(gaps)
         if num_gaps ==0:

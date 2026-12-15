@@ -149,7 +149,7 @@ def test_reverse_coords():
     # AAA-AA-AA-A
 
     sut = Offsets([1,4,7])
-    sut.reverse_coordinates(10)
+    sut.reverse_coordinates(11)
 
     assert Offsets([3,6,9]) == sut
 
