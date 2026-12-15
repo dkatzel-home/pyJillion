@@ -142,3 +142,17 @@ def test_trim(sut, region, expected):
     quals.trim(region)
 
     assert expected == [q.value for q in quals]
+
+def test_replace_int():
+    quals = QualitySequenceBuilder.of(bytes([30, 35, 40, 45, 60]))
+
+    quals.replace(3, 30)
+    assert 5 == len(quals)
+    assert [ 30, 35, 40, 30,  60] == [q.value for q in quals]
+
+def test_replace_qual():
+    quals = QualitySequenceBuilder.of(bytes([30, 35, 40, 45, 60]))
+
+    quals.replace(3, PhredQuality.value_of(30))
+    assert 5 == len(quals)
+    assert [ 30, 35, 40, 30,  60] == [q.value for q in quals]

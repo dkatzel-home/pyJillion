@@ -321,6 +321,35 @@ class NucleotideSequenceBuilder:
         self.ns.reverse_coordinates(length)
         self.amb.reverse_coordinates(length)
         return self
+
+    def _remove_from_stats(self, offset:int):
+        self.gaps.remove(offset)
+        self.amb.remove(offset)
+        self.ns.remove(offset)
+    def replace(self, offset:int, base:Nucleotide|str)->NucleotideSequenceBuilder:
+        length = len(self)
+        if offset <0 or offset > length :
+            raise ValueError(f"Offset {offset} out of bounds of seq with length {length}")
+        if isinstance(base, str):
+            if len(base) ==1:
+                parsed = Nucleotide.parse_string(base)
+                if len(parsed) !=1:
+                    raise ValueError(f"Must be valid base for '{base}")
+                return self._replace_single(offset,parsed[0])
+            raise NotImplementedError
+        return self._replace_single(offset, base)
+    def _replace_single(self, offset: int, base: Nucleotide) -> NucleotideSequenceBuilder:    
+        self._remove_from_stats(offset)
+
+        self.sequence[offset] = base
+        if base.is_gap():
+            self.gaps.add(offset)
+        elif base == Nucleotide.N:
+            self.ns.add(offset)
+        elif base.is_ambiguity():
+            self.amb.add(offset)
+        return self
+    
     def _insertList(self,offset:int, base:list[Nucleotide]) -> NucleotideSequenceBuilder:
         
         for i, n in enumerate(base):

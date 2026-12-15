@@ -42,6 +42,8 @@ class Offsets:
         when performance is critical and we know the data is sorted correctly."""
         self.offsets.append(v)
     def add(self, v:int):
+        """Adds the given value to the set of Offsets and puts it in the correct
+        sorted position WITHOUT SHIFTING DOWNSTREAM VALUES"""
         insort_left(self.offsets,v)
     def add_and_shift(self, v:int):
         left = self._binary_search(v)

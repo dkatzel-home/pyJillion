@@ -101,6 +101,16 @@ class QualitySequenceBuilder:
         if before.is_not_empty():
             del self.quals[before.begin:before.end+1]
         return self
+    def replace(self, offset:int, q: int|PhredQuality)->QualitySequenceBuilder:
+        length = len(self)
+        if(offset <0 or offset >= length):
+            raise ValueError(f"Offset {offset} out of bounds of seq with length {length}")
+        if isinstance (q,PhredQuality):
+                self.quals[offset]=q.value
+        else:
+            self.quals[offset] = q
+        return self
+    
     @classmethod
     def of(cls, qualities: Iterable[int]) ->QualitySequenceBuilder:
         

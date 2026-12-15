@@ -1,6 +1,6 @@
 import pytest
 
-from pyjillion.nuc import Nucleotide, DefaultNucleotideSequence, NucleotideSequence
+from pyjillion.nuc import Nucleotide, NucleotideSequenceBuilder, NucleotideSequence
 from pyjillion.region import CoordinateSystem, Region
 from pyjillion.offsets import Offsets
 
@@ -365,3 +365,39 @@ def test_trimmed_gap_offsets_builder():
     seq2 = sut.to_builder().trim(Region(2,10)).build()
     #C-GT--TGT
     assert Offsets([1,4,5]) == seq2.gap_offsets()
+
+@pytest.mark.parametrize(
+    "seq, offset, value, expected, gaps, ns, amb",
+    [
+        ("ACGTT", 3, "G", "ACGGT", [], [],[]),
+        ("ACGTT", 3, "-", "ACG-T", [3], [],[]),
+        ("AC-GTT", 3, "-", "AC--TT", [2,3], [],[]),
+        ("ACG-TT", 3, "N", "ACGNTT", [], [3],[]),
+         ("ACG-TT", 3, "W", "ACGWTT", [], [],[3]),
+    ]
+)
+def test_replace(seq, offset, value, expected, gaps, ns, amb):
+    sut = (NucleotideSequenceBuilder.of(seq)
+           .replace(offset, value))
+    assert str(sut) == expected
+    assert gaps == sut.gaps.to_list()
+    assert ns == sut.ns.to_list()
+    assert amb == sut.amb.to_list()
+
+@pytest.mark.parametrize(
+    "seq, offset, value, expected, gaps, ns, amb",
+    [
+        ("ACGTT", 3, "G", "ACGGT", [], [],[]),
+        ("ACGTT", 3, "-", "ACG-T", [3], [],[]),
+        ("AC-GTT", 3, "-", "AC--TT", [2,3], [],[]),
+        ("ACG-TT", 3, "N", "ACGNTT", [], [3],[]),
+         ("ACG-TT", 3, "W", "ACGWTT", [], [],[3]),
+    ]
+)
+def test_replace_obj(seq, offset, value, expected, gaps, ns, amb):
+    sut = (NucleotideSequenceBuilder.of(seq)
+           .replace(offset, Nucleotide.parse_string(value)[0]))
+    assert str(sut) == expected
+    assert gaps == sut.gaps.to_list()
+    assert ns == sut.ns.to_list()
+    assert amb == sut.amb.to_list()
