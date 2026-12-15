@@ -217,6 +217,12 @@ class NucleotideSequenceBuilder:
         self.ns =Offsets([])
         self._updateStats(sequence)
 
+    @classmethod
+    def of(cls, seq) ->NucleotideSequenceBuilder:
+        return NucleotideSequenceBuilder(Nucleotide.parse_string(seq))
+    @classmethod
+    def from_list(cls, seq: list[Nucleotide]) ->NucleotideSequenceBuilder:
+        return NucleotideSequenceBuilder(seq)
     def __len__(self)->int :
         return len(self.sequence)
     
@@ -260,7 +266,24 @@ class NucleotideSequenceBuilder:
         
         self.sequence.extend(base)
         return self
-
+    def insert(self,offset:int, base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
+        length = len(self.sequence)
+        if offset > length:
+            raise ValueError(f"insertion offset {offset} is beyond seq length {length}")
+        if offset < 0:
+             raise ValueError(f"insertion offset {offset} can not be negative")
+        if offset ==0:
+            return self.prepend(base)
+        if offset == length:
+            return self.append(base)
+        
+        if isinstance(base, Nucleotide):
+            return self._insertNuc(offset,base)
+        if isinstance(base, list):
+            return self._insertList(offset,base)
+        if isinstance(base, str):
+            return self._insertStr(offset, base)
+        raise ValueError(f"unknown type to insert {base}")
     def prepend(self,base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
         if isinstance(base, Nucleotide):
             return self._prependNuc(base)
@@ -268,7 +291,10 @@ class NucleotideSequenceBuilder:
             return self._prependList(base)
         if isinstance(base, str):
             return self._prependStr(base)
-        raise ValueError(f"unknown type to append {base}")
+        raise ValueError(f"unknown type to prepend {base}")
+
+    def _insertStr(self,offset:int, base:str) -> NucleotideSequenceBuilder:
+        return self._insertList(offset,Nucleotide.parse_string(base))
     
     def _prependStr(self,base:str) -> NucleotideSequenceBuilder:
         return self._prependList(Nucleotide.parse_string(base))
@@ -276,7 +302,28 @@ class NucleotideSequenceBuilder:
         self._updateStats([base], shift=len(self.sequence))
         self.sequence.insert(0, base)
         return self
-    
+    def _insertNuc(self,offset:int, base:Nucleotide) -> NucleotideSequenceBuilder:
+        return self._insertList(offset, [base])
+
+    def reverse_complement(self) ->NucleotideSequenceBuilder:
+        self.sequence = [n.complement() for n in reversed(self.sequence)]
+        length = len(self.sequence)
+        self.gaps.reverse_coordinates(length)
+        self.ns.reverse_coordinates(length)
+        self.amb.reverse_coordinates(length)
+        return self
+    def _insertList(self,offset:int, base:list[Nucleotide]) -> NucleotideSequenceBuilder:
+        
+        for i, n in enumerate(base):
+            if n.is_gap():
+                self.gaps.add_and_shift(i+offset)
+            elif n == Nucleotide.N:
+                self.ns.add_and_shift(i+offset)
+            elif n.is_ambiguity():
+                self.amb.add_and_shift(i+ offset)
+        
+        self.sequence[offset:offset]=base
+        return self
     def _prependList(self,base:list[Nucleotide]) -> NucleotideSequenceBuilder:
         shift_amount = len(base)
         self.gaps.shift(shift_amount)
@@ -294,6 +341,8 @@ class NucleotideSequenceBuilder:
         self.sequence[:0]=base
         return self
     
+    def __str__(self) -> str:
+        return "".join(str(n) for n in self.sequence)
     def _updateStats(self, s:list[Nucleotide], shift=0, shift_downstream=False):
         gaps=[]
         ns=[]
