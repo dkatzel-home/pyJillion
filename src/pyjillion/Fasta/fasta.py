@@ -143,7 +143,7 @@ class FastaRecordGenerator:
         visitor = AdapterVisitor(self.include_ids, self.exclude_ids, yielding_visitor)
         self.parser.parse(visitor)
 
-    def __iter__(self) -> Iterator[FastaRecord | Sentinel]:
+    def __iter__(self) -> Iterator[FastaRecord]:
         while True:
             record = self.queue.get()
             if record is STOP:

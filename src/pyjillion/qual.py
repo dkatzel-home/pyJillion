@@ -3,6 +3,7 @@ import math
 from functools import lru_cache
 from typing import Iterable
 from pyjillion.region import Region
+from pyjillion.utils import is_iterable_instance
 class PhredQuality:
     value:int
     def __init__(self, value:int):
@@ -44,9 +45,17 @@ class QualitySequence:
     def __len__(self) -> int:
         return len(self.quals)
 
+    def trim(self, region:Region)->QualitySequence:
+        return self.to_builder().trim(region).build()
+    def __str__(self):
+        return str(list(self.quals))
     @classmethod
     def of(cls, qualities:Iterable[int]) ->QualitySequence:
-        return QualitySequence(qualities)
+        if isinstance(qualities, QualitySequence):
+            return qualities
+        if is_iterable_instance(qualities):
+            return QualitySequence(qualities)
+        raise ValueError(f"unknown input type {type(qualities)}")
     
     def __getitem__(self, index: int) -> PhredQuality:
         return PhredQuality.value_of(self.quals[index])

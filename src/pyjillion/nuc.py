@@ -108,6 +108,8 @@ class NucleotideSequence(Protocol):
         ...
     @classmethod
     def of(cls, seq):
+        if isinstance(seq, NucleotideSequence):
+            return seq
         return NucleotideSequenceBuilder(Nucleotide.parse_string(seq)).build()
     @classmethod
     def from_list(cls, seq: list[Nucleotide]):
@@ -324,10 +326,6 @@ class NucleotideSequenceBuilder:
             return self._prependList(base)
         if isinstance(base, str):
             return self._prependStr(base)
-        raise ValueError(f"unknown type to prepend {base}")
-
-    def _insertStr(self,offset:int, base:str) -> NucleotideSequenceBuilder:
-        return self._insertList(offset,Nucleotide.parse_string(base))
         raise ValueError(f"unknown type to prepend {base}")
 
     def _insertStr(self,offset:int, base:str) -> NucleotideSequenceBuilder:

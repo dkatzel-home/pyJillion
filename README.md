@@ -11,5 +11,27 @@ so those features will get lower priority support when making this port.
 ## Current Supported Features:
 
 * Nucleotide Sequence manipulation
-* Fasta Reading using Visitor Pattern
-* Fasta Writing
+* Quality Sequence manipulation
+* Region object for specifiying start and end positions used for gene coordinates, trim coordinates etc, ( Java Jillion's `Range` object)
+    * Supports zero-base, residue based and space-based coordinate systems
+    * RegionBuilder for mutable version
+    * Supports merging, intersection and other Set arithmetic 
+* Offsets Object for compactly storing offset positions in a sequence
+    * Used for storing gap offsets, and other ambiguity positions
+    * Supports Set arithmetic
+* Fasta
+    * Reading raw and compressed fiiles
+    * Writing raw and compressed files
+    * Iterating/ Yielding over file
+    * Include/Exclude support
+    * Supports Visitor Pattern for easy file traversal
+* Fastq
+    * Reading raw and compressed fiiles
+    * Writing raw and compressed files
+    * Iterating/ Yielding over file
+    * Include/Exclude support
+    * Supports Visitor Pattern for easy file traversal
+    * Supported Quality Encodings:
+        * SANGER (default)
+        * Legacy ILLUMINA
+        * Legacy SOLEXA
