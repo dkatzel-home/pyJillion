@@ -106,15 +106,17 @@ class FastqFileParser(FastqParser):
             current_record_visitor = None
             callback = SimpleCallback()
             in_seq=True
+            num_seq_lines=0
             for line in f:
                 if callback.value:
                     if current_record_visitor is not None:
                         current_record_visitor.halted()
                     break
-                if line.startswith("@"):
+                if num_seq_lines==0 and line.startswith("@"):
                     if current_record_visitor is not None:
                         current_record_visitor.visit_record_end()
                         current_record_visitor = None
+                        in_seq=True
                     # TODO handle comments?
                     
                     current_record_visitor =visitor.visit_def_line(callback=callback, id=line[1:].strip(), comment=None)
@@ -124,8 +126,10 @@ class FastqFileParser(FastqParser):
                 elif current_record_visitor is not None:
                     if in_seq:
                         current_record_visitor.visit_seq(seq=line.strip())
+                        num_seq_lines+=1
                     else:
                         current_record_visitor.visit_quals(seq=line.strip())
+                        num_seq_lines-=1
             if current_record_visitor is not None and callback.value is False:
                 current_record_visitor.visit_record_end()
                 in_seq=True

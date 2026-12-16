@@ -35,3 +35,4 @@ so those features will get lower priority support when making this port.
         * SANGER (default)
         * Legacy ILLUMINA
         * Legacy SOLEXA
+    * BWA-like Trimmer 

@@ -4,6 +4,12 @@ from functools import lru_cache
 from typing import Iterable
 from pyjillion.region import Region
 from pyjillion.utils import is_iterable_instance
+from typing import Protocol
+
+class QualityTrimmer(Protocol):
+    def compute_good_quality_region(self, quals:QualitySequence)->Region:
+        ...
+
 class PhredQuality:
     value:int
     def __init__(self, value:int):
@@ -49,6 +55,22 @@ class QualitySequence:
         return self.to_builder().trim(region).build()
     def __str__(self):
         return str(list(self.quals))
+    def __repr__(self):
+            return str(list(self.quals))
+    def __reversed__(self):
+        offset =len(self.quals)-1
+        while offset >=0:
+            yield PhredQuality.value_of(self.quals[offset])
+            offset -= 1
+    def iter_raw_reversed(self):
+        """
+        Iterate over the qualities in reverse order
+        as their raw int values not as PhredQualities
+        """
+        offset =len(self.quals)-1
+        while offset >=0:
+            yield self.quals[offset]
+            offset -= 1
     @classmethod
     def of(cls, qualities:Iterable[int]) ->QualitySequence:
         if isinstance(qualities, QualitySequence):
@@ -61,6 +83,15 @@ class QualitySequence:
         return PhredQuality.value_of(self.quals[index])
 
     def __iter__(self):
+        offset =0
+        while offset < len(self.quals):
+            yield PhredQuality.value_of(self.quals[offset])
+            offset += 1
+    def iter_raw(self):
+        """
+        Iterate over the qualities
+        as their raw int values not as PhredQualities
+        """
         offset =0
         while offset < len(self.quals):
             yield PhredQuality.value_of(self.quals[offset])

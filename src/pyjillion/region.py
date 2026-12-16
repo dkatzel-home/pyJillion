@@ -101,6 +101,9 @@ class Region:
             raise ValueError(f"End position {end} cannot make a negative length from begin position {begin}")
 
     @classmethod
+    def of_length(cls, length:int, begin=0) -> Region:
+        return cls(begin, length+begin-1)
+    @classmethod
     @lru_cache(maxsize=1024)
     def of(cls, begin, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED) -> Region:
         """Return Cached Region Objects instead of creating new ones. """
@@ -123,7 +126,11 @@ class Region:
         return len(self) <= 0
     def is_not_empty(self)->bool:
         return not self.is_empty()
-    
+    def __bool__(self):
+        """
+        A Region is Falsey if it is empty
+        """
+        return self.is_not_empty()
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Region):
             return NotImplemented
