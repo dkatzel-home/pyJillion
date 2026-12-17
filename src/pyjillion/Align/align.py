@@ -52,7 +52,7 @@ def smith_waterman(
             else:
                 directions[row][column] = 3
 
-            if score >= best_score:
+            if score > best_score:
                 best_score = score
                 best_row = row
                 best_column = column

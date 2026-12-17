@@ -36,3 +36,5 @@ so those features will get lower priority support when making this port.
         * Legacy ILLUMINA
         * Legacy SOLEXA
     * BWA-like Trimmer 
+* Alignments
+    * Smith-Waterman (local)

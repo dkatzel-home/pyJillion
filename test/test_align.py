@@ -26,3 +26,18 @@ def test_smith_waterman_validates_scoring():
         smith_waterman("A", "A", mismatch_score=1)
     with pytest.raises(ValueError, match="gap_score"):
         smith_waterman("A", "A", gap_score=1)
+
+@pytest.mark.parametrize(
+    "q, r, aq, ar",
+    [
+        ("ACGTACGT","ACGTACGTNNN","ACGTACGT","ACGTACGT"), # pick shorter len
+        ("ACGTACGT","ACGACGT", "ACGTACGT","ACG-ACGT"), # one indel
+        ("ACGTACGTAA", "ACGACGAA", "ACGTACGTAA","ACG-ACG-AA" ), # two seperate indels
+        ("ACGTACGT", "GTACGT", "GTACGT","GTACGT"), # exact subseq match
+         ("ACGTACGT","ACACGT", "ACGTACGT","AC--ACGT"), # one larger indel
+    ]
+)
+def test_aligner(q,r, aq, ar):
+    alignment = smith_waterman(q, r, match_score=2, mismatch_score=-3, gap_score=0)
+    assert str(alignment[0])==aq
+    assert str(alignment[1]) == ar
