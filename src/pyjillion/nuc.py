@@ -219,12 +219,7 @@ class NucleotideSequenceBuilder:
         self.ns =Offsets([])
         self._updateStats(sequence)
 
-    @classmethod
-    def of(cls, seq) ->NucleotideSequenceBuilder:
-        return NucleotideSequenceBuilder(Nucleotide.parse_string(seq))
-    @classmethod
-    def from_list(cls, seq: list[Nucleotide]) ->NucleotideSequenceBuilder:
-        return NucleotideSequenceBuilder(seq)
+    
     @classmethod
     def of(cls, seq) ->NucleotideSequenceBuilder:
         return NucleotideSequenceBuilder(Nucleotide.parse_string(seq))
@@ -283,24 +278,7 @@ class NucleotideSequenceBuilder:
         
         self.sequence.extend(base)
         return self
-    def insert(self,offset:int, base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
-        length = len(self.sequence)
-        if offset > length:
-            raise ValueError(f"insertion offset {offset} is beyond seq length {length}")
-        if offset < 0:
-             raise ValueError(f"insertion offset {offset} can not be negative")
-        if offset ==0:
-            return self.prepend(base)
-        if offset == length:
-            return self.append(base)
-        
-        if isinstance(base, Nucleotide):
-            return self._insertNuc(offset,base)
-        if isinstance(base, list):
-            return self._insertList(offset,base)
-        if isinstance(base, str):
-            return self._insertStr(offset, base)
-        raise ValueError(f"unknown type to insert {base}")
+    
     def insert(self,offset:int, base:Nucleotide|str|list[Nucleotide])->NucleotideSequenceBuilder:
         length = len(self.sequence)
         if offset > length:
@@ -405,8 +383,6 @@ class NucleotideSequenceBuilder:
         self.sequence[:0]=base
         return self
     
-    def __str__(self) -> str:
-        return "".join(str(n) for n in self.sequence)
     def __str__(self) -> str:
         return "".join(str(n) for n in self.sequence)
     def _updateStats(self, s:list[Nucleotide], shift=0, shift_downstream=False):

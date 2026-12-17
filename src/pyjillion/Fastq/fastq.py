@@ -273,23 +273,30 @@ class FastqWriter(Protocol):
             self.write(r)
 
     def write(self, record : FastqRecord):
-        self.fh.write(f"@{record.id}")
+        # write all parts into a list and then combine into a single string
+        # this should make writing to the file handle threadsafe
+        lines = []
+        
         if record.comment is not None and record.comment !="":
-            self.fh.write(f" {record.comment}")
-        self.fh.write(self.new_line.value)
+            lines.append(f"@{record.id} {record.comment}")
+        else:
+            lines.append(f"@{record.id}")
+        
 
         seq_text = str(record.sequence)
         chunks = [seq_text[i:i + self.bases_per_line] for i in range(0, len(seq_text), self.bases_per_line)]
         for line in chunks:
-            self.fh.write(line)
-            self.fh.write(self.new_line.value)
-        self.fh.write("+")
-        self.fh.write(self.new_line.value)
+            lines.append(line)
+        lines.append("+")
 
         qual_text = self.quality_codec.encode(record.qualities)
         for line in [qual_text[i:i + self.bases_per_line] for i in range(0, len(qual_text), self.bases_per_line)]:
-            self.fh.write(line)
-            self.fh.write(self.new_line.value)
+            lines.append(line)
+
+        # add extra blank to the list to add the final new line
+        lines.append("")
+        # write the joined string as a single write operation
+        self.fh.write(self.new_line.value.join(lines))
         
 
     
