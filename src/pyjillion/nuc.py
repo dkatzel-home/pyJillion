@@ -106,6 +106,8 @@ class NucleotideSequence(Protocol):
         return str(self) == str(other)
     def to_builder(self) -> NucleotideSequenceBuilder:
         ...
+    def __repr__(self)->str:
+        return str(self)
     @classmethod
     def of(cls, seq):
         if isinstance(seq, NucleotideSequence):
@@ -212,12 +214,15 @@ class _ACGTOnlyNucleotideSequence(DefaultNucleotideSequence):
         return _NoGapsNucleotideSequence([n.complement() for n in reversed(self._sequence)])
 
 class NucleotideSequenceBuilder:
-    def __init__(self, sequence: list[Nucleotide] = []):
-        self.sequence = sequence
+    def __init__(self, sequence: list[Nucleotide]|None = None):
+        if sequence:
+            self.sequence = sequence
+        else:
+            self.sequence = []
         self.gaps=Offsets([])
         self.amb =Offsets([])
         self.ns =Offsets([])
-        self._updateStats(sequence)
+        self._updateStats(self.sequence)
 
     
     @classmethod
@@ -228,7 +233,8 @@ class NucleotideSequenceBuilder:
         return NucleotideSequenceBuilder(seq)
     def __len__(self)->int :
         return len(self.sequence)
-
+    def __repr__(self)->str:
+        return str(self)
     
     def __getitem__(self, index: int) -> Nucleotide:
         return self.sequence[index]
@@ -319,7 +325,16 @@ class NucleotideSequenceBuilder:
         return self._insertList(offset, [base])
 
     def reverse_complement(self) ->NucleotideSequenceBuilder:
+        """Reverse and Complement the Nucleotides in this sequence"""
         self.sequence = [n.complement() for n in reversed(self.sequence)]
+        length = len(self.sequence)
+        self.gaps.reverse_coordinates(length)
+        self.ns.reverse_coordinates(length)
+        self.amb.reverse_coordinates(length)
+        return self
+    def reverse(self) ->NucleotideSequenceBuilder:
+        """Reverse the Nucleotides BUT DO NOT COMPLEMENT THEM"""
+        self.sequence.reverse()
         length = len(self.sequence)
         self.gaps.reverse_coordinates(length)
         self.ns.reverse_coordinates(length)
