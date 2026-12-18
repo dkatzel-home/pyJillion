@@ -34,7 +34,9 @@ def test_smith_waterman_validates_scoring():
         ("ACGTACGT","ACGACGT", "ACGTACGT","ACG-ACGT"), # one indel
         ("ACGTACGTAA", "ACGACGAA", "ACGTACGTAA","ACG-ACG-AA" ), # two seperate indels
         ("ACGTACGT", "GTACGT", "GTACGT","GTACGT"), # exact subseq match
-         ("ACGTACGT","ACACGT", "ACGTACGT","AC--ACGT"), # one larger indel
+        ("ACGTACGT","ACACGT", "ACGTACGT","AC--ACGT"), # one larger indel
+        ("ACGTACGT","TTTACGTACGT", "ACGTACGT","ACGTACGT"), # perfect subsequence on 3'
+        ("ACGTACGT","ACGTACGTAAAA", "ACGTACGT","ACGTACGT"), # perfect subsequence on 5'
     ]
 )
 def test_aligner(q,r, aq, ar):

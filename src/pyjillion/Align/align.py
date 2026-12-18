@@ -1,8 +1,16 @@
 from pyjillion.nuc import NucleotideSequence,NucleotideSequenceBuilder, Nucleotide
+from enum import Enum
+
+class TracebackDirection(Enum):
+    TERMINAL = 0
+    DIAGONAL=1
+    VERTICAL = 2
+    HORIZONTAL=3
+   
 
 def smith_waterman(
-    a: str|NucleotideSequence,
-    b: str| NucleotideSequence,
+    query: str|NucleotideSequence,
+    subject: str| NucleotideSequence,
     match_score: int = 2,
     mismatch_score: int = -1,
     gap_score: int = -2,
@@ -18,11 +26,11 @@ def smith_waterman(
         raise ValueError("mismatch_score must not be positive")
     if gap_score > 0:
         raise ValueError("gap_score must not be positive")
-    sequence_a = NucleotideSequence.of(a).ungap()
-    sequence_b = NucleotideSequence.of(b).ungap()
+    sequence_query = NucleotideSequence.of(query).ungap()
+    sequence_subject = NucleotideSequence.of(subject).ungap()
 
-    rows = len(sequence_a) + 1
-    columns = len(sequence_b) + 1
+    rows = len(sequence_query) + 1
+    columns = len(sequence_subject) + 1
     scores = [[0] * columns for _ in range(rows)]
     directions = [[0] * columns for _ in range(rows)]
 
@@ -33,7 +41,7 @@ def smith_waterman(
     for row in range(1, rows):
         for column in range(1, columns):
             diagonal = scores[row - 1][column - 1]
-            if sequence_a[row - 1] == sequence_b[column - 1]:
+            if sequence_query[row - 1] == sequence_subject[column - 1]:
                 diagonal += match_score
             else:
                 diagonal += mismatch_score
@@ -44,13 +52,13 @@ def smith_waterman(
             scores[row][column] = score
 
             if score == 0:
-                directions[row][column] = 0
+                directions[row][column] = TracebackDirection.TERMINAL
             elif score == diagonal:
-                directions[row][column] = 1
+                directions[row][column] = TracebackDirection.DIAGONAL
             elif score == up:
-                directions[row][column] = 2
+                directions[row][column] = TracebackDirection.VERTICAL
             else:
-                directions[row][column] = 3
+                directions[row][column] = TracebackDirection.HORIZONTAL
 
             if score > best_score:
                 best_score = score
@@ -62,21 +70,23 @@ def smith_waterman(
     row = best_row
     column = best_column
 
-    while scores[row][column] > 0:
+    while scores[row][column] >0:
         direction = directions[row][column]
-        if direction == 1:
-            aligned_a.append(sequence_a[row - 1])
-            aligned_b.append(sequence_b[column - 1])
+        if direction == TracebackDirection.DIAGONAL:
+            aligned_a.append(sequence_query[row - 1])
+            aligned_b.append(sequence_subject[column - 1])
             row -= 1
             column -= 1
-        elif direction == 2:
-            aligned_a.append(sequence_a[row - 1])
+        elif direction == TracebackDirection.VERTICAL:
+            aligned_a.append(sequence_query[row - 1])
             aligned_b.append(Nucleotide.GAP)
             row -= 1
-        else:
+        elif direction == TracebackDirection.HORIZONTAL:
             aligned_a.append(Nucleotide.GAP)
-            aligned_b.append(sequence_b[column - 1])
+            aligned_b.append(sequence_subject[column - 1])
             column -= 1
+        else:
+            break
 
     return (
         aligned_a.reverse().build(),
