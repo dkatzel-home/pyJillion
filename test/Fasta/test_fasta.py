@@ -1,5 +1,4 @@
 import pytest
-from pytest import fail
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from test.helpers import generate_random_sequence

@@ -262,7 +262,7 @@ class FastqWriter(Protocol):
             self.fh.close()
 
     def __enter__(self):
-        self.fh = open_file(f"file://{self.path}", mode="wt")
+        self.fh = open_file(f"{self.path}", mode="wt")
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):

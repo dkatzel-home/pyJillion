@@ -1,17 +1,22 @@
-from smart_open import open
+import gzip
 from enum import Enum
 from collections.abc import Iterable
+from pathlib import Path
 
-def open_file(path: str, mode: str = "rt"):
+def open_file(path: str|Path, mode: str = "rt"):
     """
-    Open a file for reading, supporting local files, compressed files and S3 paths.
+    Open a local file, transparently decompressing .gz and .gzip files.
 
     Args:
-        path (str): The path to the file. Can be a local file path or an S3 path (e.g., s3://bucket/key).
+        path (str): The local path to the file.
+        mode (str): The mode passed to the file opener.
 
     Returns:
         file object: A file-like object that can be used to read the contents of the file.
     """
+       
+    if str(path).lower().endswith((".gz", ".gzip")):
+        return gzip.open(path, mode=mode)
     return open(path, mode=mode)
 
 class NewLineType(Enum):

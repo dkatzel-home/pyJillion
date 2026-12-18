@@ -2,7 +2,7 @@
 
 from pyjillion.nuc import NucleotideSequence
 from pyjillion.region import Region
-from typing import Any, Callable, Iterator, Protocol, TypeAlias
+from typing import Any, Callable, Iterator, Protocol, IO
 from collections.abc import Generator, Set, Iterable
 from pathlib import Path
 import queue
@@ -30,6 +30,9 @@ class FastaRecord:
         return len(self.sequence)
 class FastaVisitorCallback(Protocol):
     def halt(self):
+        ...
+    def get_position(self)->int:
+        """ Get the byte position of the given parser (uncompressed)"""
         ...
 class FastaRecordVisitor(Protocol):
     def visit_body(self, seq: str):
@@ -64,20 +67,26 @@ class FastaParser(Protocol):
     def parse(self, visitor: FastaVisitor):
         ... 
 class SimpleCallback(FastaVisitorCallback):
+    position:int=0
     def __init__(self):
         self.value = False
-
     def halt(self):
         self.value = True   
+    def get_position(self):
+        return self.position
+    
 class FastaFileParser(FastaParser):
     def __init__(self, path: Path):
         self.path = path
+
     def parse(self, visitor: FastaVisitor):
-        with open_file(str(self.path), "rt") as f:
+        with open_file(str(self.path), mode="rt") as f:
             current_record_visitor = None
             callback = SimpleCallback()
             
-            for line in f:
+            
+            line = f.readline()
+            while line:
                 if callback.value:
                     if current_record_visitor is not None:
                         current_record_visitor.halted()
@@ -94,6 +103,9 @@ class FastaFileParser(FastaParser):
                     
                 elif current_record_visitor is not None:
                     current_record_visitor.visit_body(seq=line.strip())
+                callback.position = f.tell()
+                line = f.readline()
+                
             if current_record_visitor is not None and callback.value is False:
                 current_record_visitor.visit_record_end()
             if callback.value:
@@ -195,6 +207,54 @@ def iterate_fasta_records(path: Path,
                                     exclude_ids=exclude_ids)
 
 
+class FastaIndexVisitorWriter(FastaVisitor):
+    current_name:str
+    current_pos:int
+    current_length:int
+    line_length:int|None
+    line_bases:int
+    first_seq_line:bool
+    callback = FastaVisitorCallback
+    fh: IO[Any]
+    def __init__(self, fh):
+        self.fh = fh
+        
+    def visit_def_line(self, callback, id, comment):
+        self.current_name = id
+        self.current_length =0
+        self.first_seq_line=True
+        self.callback = callback
+        self.line_bases=0
+        self.line_length=None
+        return self
+    def visit_body(self, seq: str):
+        if self.first_seq_line:
+            self.current_pos=self.callback.get_position()
+            self.line_bases = len(seq)
+            self.first_seq_line=False
+        elif self.line_length is None:
+            # we can compute the number of characters for new lines
+            self.line_length = self.callback.get_position() - self.current_pos
+
+        self.current_length+=len(seq)
+
+    def visit_record_end(self):
+        if self.line_length is None:
+             # we can compute the number of characters for new lines
+            self.line_length = self.callback.get_position() - self.current_pos
+            
+        cols = [self.current_name, 
+                str(self.current_length),
+                str(self.current_pos), 
+                str(self.line_bases), 
+                str(self.line_length) ]
+        line = "\t".join(cols)
+        self.fh.write(line + "\n")
+
+    def visit_end(self):
+        pass
+    def halted(self):
+        pass
 
     
 class FastaWriter(Protocol):
@@ -203,7 +263,8 @@ class FastaWriter(Protocol):
     bases_per_line: int
     new_line: NewLineType
     fh: IO[Any]
-    def __init__(self, path: str, bases_per_line=80, new_line: NewLineType =NewLineType.UNIX):
+    create_index:bool
+    def __init__(self, path: str, bases_per_line=80, new_line: NewLineType =NewLineType.UNIX, create_index=False):
         if bases_per_line < 1:
             raise ValueError("bases per line must be positive number")
         if not isinstance(new_line, NewLineType):
@@ -212,15 +273,23 @@ class FastaWriter(Protocol):
         self.is_open = True
         self.bases_per_line=bases_per_line
         self.new_line = new_line
+        self.create_index = create_index
        
 
     def close(self) -> None:
         if self.is_open:
             self.is_open = False
             self.fh.close()
+            if self.create_index:
+                self._write_index()
+    def _write_index(self):
+
+        with open(f"{self.path}.fai", "wt") as f:
+            indexWriter = FastaIndexVisitorWriter(f)
+            FastaFileParser(self.path).parse(indexWriter)
 
     def __enter__(self):
-        self.fh = open_file(f"file://{self.path}", mode="wt")
+        self.fh = open_file(f"{self.path}", mode="wt")
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):

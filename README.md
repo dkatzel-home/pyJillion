@@ -21,10 +21,13 @@ so those features will get lower priority support when making this port.
     * Supports Set arithmetic
 * Fasta
     * Reading raw and compressed fiiles
-    * Writing raw and compressed files
+    * Writing
+        * raw and compressed files (.fasta, .fasta.gz)
+        * Supports Writing Fasta Index (.fai)
     * Iterating/ Yielding over file
     * Include/Exclude support
     * Supports Visitor Pattern for easy file traversal
+    
 * Fastq
     * Reading raw and compressed fiiles
     * Writing raw and compressed files
