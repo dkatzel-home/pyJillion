@@ -10,8 +10,25 @@ so those features will get lower priority support when making this port.
 
 ## Current Supported Features:
 
+* Nucleotide Object
+    * Functions to get complement
+    * is the base ambiguous
+
 * Nucleotide Sequence manipulation
+    * trim sequence
+    * reverse complement
+    * append/ insert/ prepend bases
+    * remove bases
+    * ungap
+    * compute ungapped length
+    * compute ungapped offset
+    * multiple implementation of `NucleotideSequence` Protocol for more efficient computations
 * Quality Sequence manipulation
+    * trim sequence
+    * reverse
+    * append/ insert/ prepend qualities
+    * remove qualities
+    
 * Region object for specifiying start and end positions used for gene coordinates, trim coordinates etc, ( Java Jillion's `Range` object)
     * Supports zero-base, residue based and space-based coordinate systems
     * RegionBuilder for mutable version
@@ -20,7 +37,7 @@ so those features will get lower priority support when making this port.
     * Used for storing gap offsets, and other ambiguity positions
     * Supports Set arithmetic
 * Fasta
-    * Reading raw and compressed fiiles
+    * Reading raw and compressed files
     * Writing
         * raw and compressed files (.fasta, .fasta.gz)
         * Supports Writing Fasta Index (.fai)
@@ -41,3 +58,6 @@ so those features will get lower priority support when making this port.
     * BWA-like Trimmer 
 * Alignments
     * Smith-Waterman (local)
+    * Alignment object 
+        * Has functions to compute percent identity (with ambiguous matching)
+        * Fields for which ungapped regions were aligned

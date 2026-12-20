@@ -1,7 +1,7 @@
 
 import array
 from pyjillion.region import Region
-from bisect import bisect_left, insort_left
+from bisect import bisect_left, bisect_right, insort_left
 from more_itertools import peekable
 import copy
 
@@ -28,11 +28,14 @@ class Offsets:
         self.offsets.clear()
     def contains(self, o:int):
         return self._binary_search(o) >=0
-    def _binary_search(self, o:int):
+    def _binary_search(self, o:int, after=False):
         """Search the sorted offsets for the given value, if found return the index,
         else, return `-index -1`.  Note that this will guarentee that all indexes found will be `>=0`"""
+        
         idx = bisect_left(self.offsets, o)
         if idx < len(self.offsets) and self.offsets[idx] == o:
+            if after:
+                return idx+1
             return idx
         return -idx -1
     def append(self, v:int):
@@ -82,6 +85,11 @@ class Offsets:
             for i, val in enumerate(self.offsets[left:]):
                 self.offsets[i+left] = val -1
 
+    def compute_insertion_point(self, offset:int, after=False)->int:
+        left = self._binary_search(offset, after)
+        if left <0:
+            left = -left -1
+        return left
     def intersection(self, region:Region) -> Offsets:
         """Create a New Offsets object that only contains the offset values that 
         intersect with the Region values.  The Region coordinates are NOT offsets into

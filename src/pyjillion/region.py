@@ -99,7 +99,9 @@ class Region:
         self.end = coordinate_system.get_end(end)
         if(end < begin-1):
             raise ValueError(f"End position {end} cannot make a negative length from begin position {begin}")
-
+    @classmethod
+    def create_empty_of(cls, begin:int) -> Region:
+        return cls(begin, begin-1)
     @classmethod
     def of_length(cls, length:int, begin=0) -> Region:
         return cls(begin, length+begin-1)

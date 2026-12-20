@@ -401,3 +401,123 @@ def test_replace_obj(seq, offset, value, expected, gaps, ns, amb):
     assert gaps == sut.gaps.to_list()
     assert ns == sut.ns.to_list()
     assert amb == sut.amb.to_list()
+
+@pytest.mark.parametrize(
+    "seq, offset, expected",
+    [
+        ("AC-T", 0, 0),
+        ("AC-T", 1, 1),
+        ("AC-T", 2, 1),
+        ("AC-T", 3, 2),
+        ("AC-T-", 3, 2),
+        ("AC--T", 4, 2),
+        ("AC--T", 1, 1),
+        ("AC--T", 2, 1),
+        ("", 0, 0),
+        ("", 5, 0),
+        ("", -1, 0),
+        ("ACGT", 3, 3),
+        ("ACGT", -1, 0),
+        ("ACGT", 5, 3),
+        ("ACNT", 5, 3),
+        ("ACNT", -1, 0),
+        ("ACNT", 2, 2),
+    ]
+)
+def test_getUngapped_offset(seq, offset, expected):
+    assert expected == NucleotideSequence.of(seq).get_ungapped_offset(offset)
+@pytest.mark.parametrize(
+    "a, b, expected",
+    [
+        ("A", "A", True),
+        ("C", "C", True),
+        ("G", "G", True),
+        ("T", "T", True),
+
+       
+        ("A", "C", False),
+        ("A", "G", False),
+        ("A", "T", False),
+
+        ("C", "A", False),
+        ("C", "G", False),
+        ("C", "T", False),
+
+        ("G", "A", False),
+        ("G", "T", False),
+        ("G", "C", False),
+
+        ("T", "A", False),
+        ("T", "G", False),
+        ("T", "C", False),
+
+        ("N", "A", True),
+        ("N", "C", True),
+        ("N", "G", True),
+        ("N", "T", True),
+
+        ("N", "W", True),
+        ("N", "S", True),
+        ("N", "R", True),
+        ("N", "H", True),
+        ("N", "B", True),
+        ("N", "V", True),
+        ("N", "D", True),
+        ("N", "Y", True),
+        ("N", "K", True),
+        ("N", "M", True),
+
+        
+        ("W", "A", True),
+        ("W", "T", True),
+        ("W", "C", False),
+        ("W", "G", False),
+
+        ("M", "A", True),
+        ("M", "C", True),
+        ("M", "T", False),
+        ("M", "G", False),
+
+        ("R", "A", True),
+        ("R", "G", True),
+        ("R", "T", False),
+        ("R", "C", False),
+
+        ("S", "C", True),
+        ("S", "G", True),
+        ("S", "A", False),
+        ("S", "T", False),
+
+        ("Y", "C", True),
+        ("Y", "T", True),
+        ("Y", "A", False),
+        ("Y", "G", False),
+
+        ("K", "G", True),
+        ("K", "T", True),
+        ("K", "A", False),
+        ("K", "C", False),
+
+        ("V", "G", True),
+        ("V", "C", True),
+        ("V", "A", True),
+        ("V", "T", False),
+
+        ("H", "T", True),
+        ("H", "C", True),
+        ("H", "A", True),
+        ("H", "G", False),
+
+        ("D", "T", True),
+        ("D", "G", True),
+        ("D", "A", True),
+        ("D", "C", False),
+
+        ("B", "T", True),
+        ("B", "G", True),
+        ("B", "C", True),
+        ("B", "A", False),
+    ]
+)
+def test_matches(a, b, expected):
+    assert expected == Nucleotide.parse_string(a)[0].matches(Nucleotide.parse_string(b)[0])

@@ -53,6 +53,9 @@ class Nucleotide(Enum):
     def complement(self) -> Nucleotide:
         
         return _REVERSE_COMPLEMENT_MAPPING[self]
+    def matches(self, other:Nucleotide) -> bool:
+        bases = _AMBIGUITY_TO_CONSTIUENT.get(self, {})
+        return other in bases
 
 _REVERSE_COMPLEMENT_MAPPING = {
                 Nucleotide.T:  Nucleotide.A,
@@ -72,6 +75,31 @@ _REVERSE_COMPLEMENT_MAPPING = {
                 Nucleotide.H: Nucleotide.D,
                 Nucleotide.V: Nucleotide.B,
             }
+
+_AMBIGUITY_TO_CONSTIUENT = {
+    Nucleotide.W : {Nucleotide.A, Nucleotide.T},
+    Nucleotide.M :{Nucleotide.A, Nucleotide.C},
+
+    Nucleotide.R : {Nucleotide.A, Nucleotide.G},
+    Nucleotide.S : {Nucleotide.C, Nucleotide.G},
+
+    Nucleotide.Y :{Nucleotide.C, Nucleotide.T},
+    Nucleotide.K :{Nucleotide.G, Nucleotide.T},
+
+    Nucleotide.V :{Nucleotide.A, Nucleotide.C, Nucleotide.G},
+    Nucleotide.H :{Nucleotide.A, Nucleotide.C, Nucleotide.T},
+    Nucleotide.D :{Nucleotide.A, Nucleotide.G, Nucleotide.T},
+    Nucleotide.B :{Nucleotide.C, Nucleotide.G, Nucleotide.T},
+
+    Nucleotide.A: {Nucleotide.A},
+    Nucleotide.C: {Nucleotide.C},
+    Nucleotide.G: {Nucleotide.G},
+    Nucleotide.T: {Nucleotide.T},
+
+    Nucleotide.GAP: {Nucleotide.GAP},
+
+    Nucleotide.N : {n for n in Nucleotide if n != Nucleotide.GAP}
+}
 
 @runtime_checkable
 class NucleotideSequence(Protocol):
@@ -95,6 +123,8 @@ class NucleotideSequence(Protocol):
     def has_ns(self) -> bool:
         ...
     def num_ns(self) -> int:
+        ...
+    def get_ungapped_offset(self, offset:int) -> int:
         ...
     def trim(self, region: Region) -> NucleotideSequence:
         return NucleotideSequenceBuilder([self[i] for i in region.as_range()]).build()
@@ -175,13 +205,17 @@ class DefaultNucleotideSequence(NucleotideSequence):
         return "".join(str(n) for n in self._sequence)
     def to_builder(self) -> NucleotideSequenceBuilder:
         return NucleotideSequenceBuilder(self._sequence.copy())
+    def get_ungapped_offset(self, offset:int) -> int:
+        num_gaps_before = self.gaps.compute_insertion_point(offset, after=True)
+        return min(len(self._sequence)-1, offset - num_gaps_before)
     
     
 
 class _NoGapsNucleotideSequence(DefaultNucleotideSequence):
     def __init__(self, sequence: list[Nucleotide]):
         self._sequence = sequence
-
+    def get_ungapped_offset(self, offset:int) -> int:
+        return max(0, min(offset, len(self)-1))
     def gap_offsets(self) ->Offsets:
         return Offsets([])
     def num_gaps(self) -> int:
@@ -196,7 +230,8 @@ class _NoGapsNucleotideSequence(DefaultNucleotideSequence):
 class _ACGTOnlyNucleotideSequence(DefaultNucleotideSequence):
     def __init__(self, sequence: list[Nucleotide]):
         self._sequence = sequence
-
+    def get_ungapped_offset(self, offset:int) -> int:
+         return max(0, min(offset, len(self)-1))
     def gap_offsets(self) ->Offsets:
         return Offsets([])     
     def num_gaps(self) -> int:
