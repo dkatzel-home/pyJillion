@@ -2,8 +2,9 @@ import gzip
 from enum import Enum
 from collections.abc import Iterable
 from pathlib import Path
+from typing import Any, IO, Self
 
-def open_file(path: str|Path, mode: str = "rt"):
+def open_file(path: str|Path, mode: str = "rt")->IO[Any]:
     """
     Open a local file, transparently decompressing .gz and .gzip files.
 

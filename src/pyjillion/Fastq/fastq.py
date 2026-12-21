@@ -3,8 +3,8 @@ from enum import Enum
 from pyjillion.nuc import NucleotideSequence
 from pyjillion.region import Region
 from pyjillion.qual import QualitySequence
-from typing import Any, Callable, Iterator, Protocol, TypeAlias
-from collections.abc import Generator, Set, Iterable
+from typing import Any, Callable, Iterator, Protocol
+from collections.abc import Set, Iterable
 from pathlib import Path
 import queue
 import threading

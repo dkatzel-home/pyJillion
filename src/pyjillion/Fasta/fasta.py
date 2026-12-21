@@ -1,14 +1,15 @@
 
-
+from collections.abc import Callable
 from pyjillion.nuc import NucleotideSequence
 from pyjillion.region import Region
-from typing import Any, Callable, Iterator, Protocol, IO
+from typing import Any, Callable, Iterator, Protocol, IO, Self, runtime_checkable
 from collections.abc import Generator, Set, Iterable
 from pathlib import Path
 import queue
 import threading
 from pyjillion.utils import open_file, NewLineType
 from typing import IO
+from pyjillion.datastore import DataStore, DataStoreProviderHints
 
 class FastaRecord:
     def __init__(self, id, sequence, comment=None):
@@ -76,11 +77,15 @@ class SimpleCallback(FastaVisitorCallback):
         return self.position
     
 class FastaFileParser(FastaParser):
-    def __init__(self, path: Path):
+
+    def __init__(self, path: Path, seek:int=0):
         self.path = path
+        self.seek=seek
 
     def parse(self, visitor: FastaVisitor):
         with open_file(str(self.path), mode="rt") as f:
+            if self.seek >0:
+                f.seek(self.seek)
             current_record_visitor = None
             callback = SimpleCallback()
             
@@ -164,11 +169,50 @@ class FastaRecordGenerator:
     
 
     
-        
+class BasicFastaRecordVisitor(FastaRecordVisitor):
+    callback:FastaVisitorCallback
+    consumer:Callable[[FastaRecord|Sentinel]]
 
+    id:str
+    comment:str|None
+    current_sequence = ""
+
+    def __init__(self, consumer:Callable[[FastaRecord|Sentinel]], callback: FastaVisitorCallback, id: str, comment: str|None):
+        self.callback = callback
+        self.id = id
+        self.comment = comment
+        self.consumer = consumer
+
+    def visit_body(self, seq: str):
+        self.current_sequence += seq
+
+    def visit_record_end(self):
+        record = FastaRecord(self.id, self.current_sequence, self.comment)
+        self.consumer(record)
+    def halted(self):
+        self.consumer(STOP)
+
+class SingleRecordFastaVisitor(FastaVisitor):
+    fastaRecord:FastaRecord
+    first_time=True
+    def _setRecord(self, fastaRecord:FastaRecord| Sentinel):
+        if isinstance(fastaRecord, FastaRecord):
+            self.fastaRecord = fastaRecord
     
-
-class YieldingFastaVisitor(FastaVisitor, FastaRecordVisitor):
+    def visit_def_line(self, callback: FastaVisitorCallback, id: str, comment: str|None) -> FastaRecordVisitor | None:
+            if not self.first_time:
+                
+                callback.halt()
+                return None
+            self.first_time = False
+            return BasicFastaRecordVisitor(consumer = self._setRecord,
+                                           callback=callback,
+                                           id=id, comment=comment)
+    def halted(self):
+        pass
+    def visit_end(self):
+        pass
+class YieldingFastaVisitor(FastaVisitor):
 
     def __init__(self,queue: queue.Queue):
         self.current_record_visitor = None
@@ -176,17 +220,12 @@ class YieldingFastaVisitor(FastaVisitor, FastaRecordVisitor):
 
     def visit_def_line(self, callback: FastaVisitorCallback, id: str, comment: str|None) -> FastaRecordVisitor | None:
         
-        self.current_id=id
-        self.current_comment=comment
-        self.current_callback = callback
-        self.current_sequence = ""
-        return self
-    def visit_body(self, seq: str):
-        self.current_sequence += seq
-
-    def visit_record_end(self):
-        record = FastaRecord(self.current_id, self.current_sequence, self.current_comment)
-        self.queue.put(record)
+      
+        return BasicFastaRecordVisitor(consumer= lambda r: self.queue.put(r),
+                                       id=id,
+                                       comment=comment,
+                                       callback = callback
+                                       )
         
     
     def visit_end(self):
@@ -257,19 +296,22 @@ class FastaIndexVisitorWriter(FastaVisitor):
         pass
 
     
-class FastaWriter(Protocol):
-    path : str
+class FastaWriter():
+    path : Path
     is_open: bool
     bases_per_line: int
     new_line: NewLineType
     fh: IO[Any]
     create_index:bool
-    def __init__(self, path: str, bases_per_line=80, new_line: NewLineType =NewLineType.UNIX, create_index=False):
+    def __init__(self, path: str|Path, bases_per_line=80, new_line: NewLineType =NewLineType.UNIX, create_index=False):
         if bases_per_line < 1:
             raise ValueError("bases per line must be positive number")
         if not isinstance(new_line, NewLineType):
             raise ValueError("new_line value must be NewLineType")
-        self.path = path
+        if isinstance(path, str):
+            self.path = Path(path)
+        else:
+            self.path = path
         self.is_open = True
         self.bases_per_line=bases_per_line
         self.new_line = new_line
@@ -289,7 +331,7 @@ class FastaWriter(Protocol):
             FastaFileParser(self.path).parse(indexWriter)
 
     def __enter__(self):
-        self.fh = open_file(f"{self.path}", mode="wt")
+        self.fh = open_file(path=self.path, mode="wt")
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
@@ -318,5 +360,135 @@ class FastaWriter(Protocol):
         lines.append("")
         self.fh.write(self.new_line.value.join(lines))
 
+@runtime_checkable
+class FastaDataStore(DataStore[FastaRecord], Protocol):
+    pass
+
+class PositionVisitor(FastaVisitor):
+    current_id:str
+    current_pos:int
+    def __init__(self, 
+                 record_offsets : dict[str,int],include_ids: Set[str] | None = None, 
+                 exclude_ids: Set[str] | None = None,
+                 filter: Callable[[FastaRecord], bool] |None = None):
+        self.record_offsets= record_offsets
+        self.include_ids = include_ids
+        self.exclude_ids = exclude_ids
+        self.filter = filter
+
+    def _consumeRecord(self, fastaRecord:FastaRecord|Sentinel):
+        if isinstance(fastaRecord,FastaRecord) and self.filter and self.filter(fastaRecord):
+            self.record_offsets[self.id] = self.current_pos
+
+    def visit_def_line(self, callback: FastaVisitorCallback, id: str, comment:str|None) ->FastaRecordVisitor | None:
+        if self.include_ids is not None and id not in self.include_ids:
+            return None
+        if self.exclude_ids is not None and id in self.exclude_ids:
+            return None
+        
+        self.id = id
+        self.current_pos= callback.get_position()
+        if self.filter is None:
+            self.record_offsets[id] = callback.get_position()
+            return None
+        return BasicFastaRecordVisitor(consumer = self._consumeRecord,
+                                                   callback=callback,
+                                                   id=id, comment=comment)
+   
+    def visit_end(self):
+       ...
+    def halted(self):
+        ...
+class IndexedFastaDataStore(FastaDataStore):
+    record_offsets : dict[str,int]
+    is_closed: bool
+    path:Path
+    include_ids: Set[str] | None
+    exclude_ids: Set[str] | None
+    filter: Callable[[FastaRecord], bool] |None
+
+    def __init__(self, path:Path,
+                           include_ids: Set[str] | None = None, exclude_ids: Set[str] | None = None,
+                           filter: Callable[[FastaRecord], bool] |None = None):
+        self.record_offsets = {}
+        self.path = path
+        self.include_ids = include_ids
+        self.exclude_ids = exclude_ids
+        self.is_closed=False
+        self.filter =filter
+        
+
+        visitor = PositionVisitor(self.record_offsets, include_ids=include_ids, exclude_ids=exclude_ids, filter=filter)
+        FastaFileParser(path).parse(visitor)
+
     
+    def close(self):
+        self.is_closed = True
+    def _confirmOpen(self):
+        if self.is_closed:
+            raise ValueError("DataStore is Closed")
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+        return False
+    def __enter__(self)-> Self:
+        self._confirmOpen()
+        return self
+    def __len__(self) -> int:
+        self._confirmOpen()
+        return len(self.record_offsets)
+    def __contains__(self, key):
+        self._confirmOpen()
+        return key in self.record_offsets 
+    def __getitem__(self, id:str) -> FastaRecord:
+        self._confirmOpen()
+        offset =  self.record_offsets[id]
+        singleVisitor = SingleRecordFastaVisitor()
+        FastaFileParser(self.path, seek=offset).parse(singleVisitor)
+        return singleVisitor.fastaRecord
+    def __iter__(self) -> Iterator[FastaRecord]:
+        self._confirmOpen()
+        return iter(iterate_fasta_records(self.path, self.include_ids, self.exclude_ids))
+
+class DefaultFastaDataStore(FastaDataStore):
+    records : dict[str,FastaRecord]
+    is_closed: bool
+    def __init__(self, records: dict[str,FastaRecord]):
+        self.records = records
+        self.is_closed = False
+    def close(self):
+        self.is_closed = True
+    def _confirmOpen(self):
+        if self.is_closed:
+            raise ValueError("DataStore is Closed")
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+        return False
+    def __enter__(self)-> Self:
+        self._confirmOpen()
+        return self
+    def __len__(self) -> int:
+        self._confirmOpen()
+        return len(self.records)
+    def __getitem__(self, id:str) -> FastaRecord:
+        self._confirmOpen()
+        return self.records[id]
+    def __contains__(self, key):
+        self._confirmOpen()
+        return key in self.records
+    def __iter__(self) -> Iterator[FastaRecord]:
+        for r in self.records.values():
+            self._confirmOpen()
+            yield r
+
+def create_fasta_datastore(path:Path, 
+                           hints:Set[DataStoreProviderHints] = set(),
+                           include_ids: Set[str] | None = None, exclude_ids: Set[str] | None = None,
+                           filter: Callable[[FastaRecord], bool] |None = None) -> FastaDataStore:
+
+    if DataStoreProviderHints.OPTIMIZE_IN_MEMORY in hints:
+        return IndexedFastaDataStore(path, include_ids=include_ids, exclude_ids= exclude_ids, filter=filter)
+    if filter is None:
+        return DefaultFastaDataStore({r.id: r for r in iterate_fasta_records(path, include_ids=include_ids, exclude_ids=exclude_ids)})
+    
+    return DefaultFastaDataStore({r.id: r for r in iterate_fasta_records(path, include_ids=include_ids, exclude_ids=exclude_ids) if filter(r)})
    

@@ -36,14 +36,26 @@ so those features will get lower priority support when making this port.
 * Offsets Object for compactly storing offset positions in a sequence
     * Used for storing gap offsets, and other ambiguity positions
     * Supports Set arithmetic
+* DataStore
+    * Implementations to mimic a Dict[string][T] but some might require file traversals and extra parsing
+        to save memory
+    * DataStoreProviderHints Enum to tell DataStore factory methods your usecases and desired needs
+      so that the correct implementation that balances performance vs memory use is chosen.
 * Fasta
     * Reading raw and compressed files
     * Writing
         * raw and compressed files (.fasta, .fasta.gz)
         * Supports Writing Fasta Index (.fai)
     * Iterating/ Yielding over file
-    * Include/Exclude support
+        * Include/Exclude support
     * Supports Visitor Pattern for easy file traversal
+    * FastaDataStore 
+        * Include/Exclude support
+        * Arbitrary lambda filtering 
+        * Multiple implementations
+            * Default (all in memory stored as a `dict`)
+            * Indexed - stores the file offsets only and will seek and reparse just that record when asked for
+            
     
 * Fastq
     * Reading raw and compressed fiiles
