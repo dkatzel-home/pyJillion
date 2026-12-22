@@ -1,6 +1,6 @@
 # PyJillion
 
-This is a Python port of the a subset of classes and functionalities of
+This is a Python port of a subset of classes and functionalities of
 the Java Bioinformatics Library [Jillion](https://github.com/JCVenterInstitute/Jillion)
 by the original author.
 
@@ -13,6 +13,7 @@ so those features will get lower priority support when making this port.
 * Nucleotide Object
     * Functions to get complement
     * is the base ambiguous
+    * Matching against ambiguity codes
 
 * Nucleotide Sequence manipulation
     * trim sequence
@@ -22,7 +23,7 @@ so those features will get lower priority support when making this port.
     * ungap
     * compute ungapped length
     * compute ungapped offset
-    * multiple implementation of `NucleotideSequence` Protocol for more efficient computations
+    * multiple implementations of `NucleotideSequence` Protocol for more efficient computations
 * Quality Sequence manipulation
     * trim sequence
     * reverse
@@ -50,8 +51,8 @@ so those features will get lower priority support when making this port.
         * Include/Exclude support
     * Supports Visitor Pattern for easy file traversal
     * FastaDataStore 
-        * Include/Exclude support
-        * Arbitrary lambda filtering 
+        * Include/Exclude id support
+        * Arbitrary lambda filtering (example exclude any sequence < 50 bp )
         * Multiple implementations
             * Default (all in memory stored as a `dict`)
             * Indexed - stores the file offsets only and will seek and reparse just that record when asked for
@@ -67,7 +68,9 @@ so those features will get lower priority support when making this port.
         * SANGER (default)
         * Legacy ILLUMINA
         * Legacy SOLEXA
-    * BWA-like Trimmer 
+* Trimmers
+    * Quality Trimmer
+        * BWA-like Trimmer 
 * Alignments
     * Smith-Waterman (local)
     * Alignment object 
