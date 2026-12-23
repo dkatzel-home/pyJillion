@@ -3,7 +3,7 @@ from collections.abc import Callable
 from pyjillion.nuc import NucleotideSequence
 from pyjillion.region import Region
 from typing import Any, Callable, Iterator, Protocol, IO, Self, runtime_checkable
-from collections.abc import Generator, Set, Iterable
+from collections.abc import Set, Iterable
 from pathlib import Path
 import queue
 import threading
@@ -172,23 +172,28 @@ class FastaRecordGenerator:
 class BasicFastaRecordVisitor(FastaRecordVisitor):
     callback:FastaVisitorCallback
     consumer:Callable[[FastaRecord|Sentinel]]
-
+    filter: Callable[[FastaRecord], bool] |None = None
     id:str
     comment:str|None
     current_sequence = ""
 
-    def __init__(self, consumer:Callable[[FastaRecord|Sentinel]], callback: FastaVisitorCallback, id: str, comment: str|None):
+    def __init__(self, consumer:Callable[[FastaRecord|Sentinel]], callback: FastaVisitorCallback, id: str, comment: str|None, filter: Callable[[FastaRecord], bool] |None = None):
         self.callback = callback
         self.id = id
         self.comment = comment
         self.consumer = consumer
+        self.filter = filter
 
     def visit_body(self, seq: str):
         self.current_sequence += seq
 
     def visit_record_end(self):
         record = FastaRecord(self.id, self.current_sequence, self.comment)
-        self.consumer(record)
+        if self.filter:
+            if self.filter(record):
+                self.consumer(record)
+        else:
+            self.consumer(record)
     def halted(self):
         self.consumer(STOP)
 
@@ -217,11 +222,13 @@ class YieldingFastaVisitor(FastaVisitor):
     def __init__(self,queue: queue.Queue):
         self.current_record_visitor = None
         self.queue = queue
+    def _put(self, record):
+        self.queue.put(record)
 
     def visit_def_line(self, callback: FastaVisitorCallback, id: str, comment: str|None) -> FastaRecordVisitor | None:
         
       
-        return BasicFastaRecordVisitor(consumer= lambda r: self.queue.put(r),
+        return BasicFastaRecordVisitor(consumer= self._put,
                                        id=id,
                                        comment=comment,
                                        callback = callback
@@ -229,10 +236,11 @@ class YieldingFastaVisitor(FastaVisitor):
         
     
     def visit_end(self):
-        self.queue.put(STOP)
+        self._put(STOP)
 
     def halted(self):
-        self.queue.put(STOP)
+        self._put(STOP)
+    
 
 
 def iterate_fasta_records(path: Path, 
@@ -364,6 +372,29 @@ class FastaWriter():
 class FastaDataStore(DataStore[FastaRecord], Protocol):
     pass
 
+
+class FilteredByIDVisitorAdapter(FastaVisitor):
+    delegate:FastaVisitor
+    include_ids: Set[str] | None = None, 
+    exclude_ids: Set[str] | None = None
+
+    def __init__(self, delegate:FastaVisitor,
+                     include_ids: Set[str] | None = None, 
+                     exclude_ids: Set[str] | None = None):
+        self.delegate = delegate
+        self.include_ids = include_ids
+        self.exclude_ids = exclude_ids
+    def visit_def_line(self, callback: FastaVisitorCallback, id: str, comment:str|None) ->FastaRecordVisitor | None:
+        if self.include_ids is not None and id not in self.include_ids:
+            return None
+        if self.exclude_ids is not None and id in self.exclude_ids:
+            return None
+        return self.delegate.visit_def_line(callback, id, comment)
+    def visit_end(self):
+        self.delegate.visit_end()
+    def halted(self):
+        self.delegate.halted()
+
 class PositionVisitor(FastaVisitor):
     current_id:str
     current_pos:int
@@ -377,7 +408,7 @@ class PositionVisitor(FastaVisitor):
         self.filter = filter
 
     def _consumeRecord(self, fastaRecord:FastaRecord|Sentinel):
-        if isinstance(fastaRecord,FastaRecord) and self.filter and self.filter(fastaRecord):
+        if isinstance(fastaRecord,FastaRecord):
             self.record_offsets[self.id] = self.current_pos
 
     def visit_def_line(self, callback: FastaVisitorCallback, id: str, comment:str|None) ->FastaRecordVisitor | None:
@@ -386,14 +417,16 @@ class PositionVisitor(FastaVisitor):
         if self.exclude_ids is not None and id in self.exclude_ids:
             return None
         
-        self.id = id
-        self.current_pos= callback.get_position()
+        
         if self.filter is None:
             self.record_offsets[id] = callback.get_position()
             return None
+        self.id = id
+        self.current_pos= callback.get_position()
         return BasicFastaRecordVisitor(consumer = self._consumeRecord,
                                                    callback=callback,
-                                                   id=id, comment=comment)
+                                                   id=id, comment=comment,
+                                                   filter = self.filter)
    
     def visit_end(self):
        ...

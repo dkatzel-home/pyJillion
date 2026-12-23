@@ -1,6 +1,7 @@
 
 import random
-from pyjillion.nuc import Nucleotide, DefaultNucleotideSequence, NucleotideSequence
+from pyjillion.nuc import Nucleotide, NucleotideSequence
+from pyjillion.qual import QualitySequence
 
 def generate_random_sequence(length=100, include_ambiguities=False, include_gaps=False)-> NucleotideSequence:
     choices = []
@@ -21,3 +22,10 @@ def generate_random_sequence(length=100, include_ambiguities=False, include_gaps
         seq[i]=(random.choices(choices)[0])
 
     return NucleotideSequence.from_list(seq)
+
+def generate_random_qualities(length=100, lower:int=20, upper:int=60)->QualitySequence:
+    quals = [0] * length
+    for i in range(0,length):
+        quals[i] = random.randint(lower,upper)
+    return QualitySequence.of(quals)
+

@@ -5,8 +5,7 @@ from pyjillion.Fastq.fastq import FastqRecord, iterate_fastq_records, FastqWrite
 
 def test_sanger_encoded_single(tmpdir):
     fastq_path = Path(tmpdir) / "test.fastq"
-    fastq_path.write_text("""
-@A0216:173:HJNFKDSX:3:1101:2745:1016 1:N:0:TTACGCAC+AGATGGTC\n
+    fastq_path.write_text("""@A0216:173:HJNFKDSX:3:1101:2745:1016 1:N:0:TTACGCAC+AGATGGTC\n
 GGGAGACGAGCGTCACGTTCATGAGCGCCTCCTCGACCTCGTCGACGGAGTCGAAATTACGCGCCACCCACAGCGGAAATTCGAACGTGGCGACGTTTTCC\n
 +\n
 BBBFBFFFFFFFBF<FBB0B<BF<FFFFFIIII'<<FF7BF<'7<BBBBB<<BBBBBBBBBBBBBBBBBBBBBB<7BB<<B<BFB<BBBB77<BB<BBBBB\n

@@ -1,4 +1,4 @@
-from test.helpers import generate_random_sequence
+from test.helpers import generate_random_sequence, generate_random_qualities
 from collections import defaultdict
 
 def test_generate_random_seq():
@@ -40,3 +40,21 @@ def test_generate_random_seq_with_ambiguities():
     assert counts["D"] > 0
     assert counts["H"] > 0
     assert counts["V"] > 0
+
+def test_generate_quals_default():
+    seq = generate_random_qualities()
+    assert 100 == len(seq)
+    for q in seq:
+        assert q >= 20
+        assert q <= 60
+
+def test_generate_quals_length():
+    seq = generate_random_qualities(length=50)
+    assert 50 == len(seq)
+
+def test_generate_quals_boundst():
+    seq = generate_random_qualities(lower=1, upper=40)
+    assert 100 == len(seq)
+    for q in seq:
+        assert q >= 1
+        assert q <= 40

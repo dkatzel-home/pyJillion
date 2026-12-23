@@ -68,6 +68,13 @@ so those features will get lower priority support when making this port.
         * SANGER (default)
         * Legacy ILLUMINA
         * Legacy SOLEXA
+    * FastqDataStore 
+        * Include/Exclude id support
+        * Arbitrary lambda filtering (example exclude any sequence < 50 bp )
+        * Multiple implementations
+            * Default (all in memory stored as a `dict`)
+            * Indexed - stores the file offsets only and will seek and reparse just that record when asked for
+            * Iteration Only - doesn't store anything except file path, each call to length or get record by id will require a re-parse of the fastq file to find the desired record (with short circuit)            
 * Trimmers
     * Quality Trimmer
         * BWA-like Trimmer 
