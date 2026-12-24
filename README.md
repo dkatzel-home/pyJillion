@@ -14,6 +14,7 @@ so those features will get lower priority support when making this port.
     * Functions to get complement
     * is the base ambiguous
     * Matching against ambiguity codes
+    * Supports gap characters in Consed format
 
 * Nucleotide Sequence manipulation
     * trim sequence
@@ -83,3 +84,8 @@ so those features will get lower priority support when making this port.
     * Alignment object 
         * Has functions to compute percent identity (with ambiguous matching)
         * Fields for which ungapped regions were aligned
+
+* CIGAR
+    * Parse CIGAR String
+    * Write out CIGAR Strings
+    * Trim CIGAR Strings

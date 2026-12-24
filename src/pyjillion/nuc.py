@@ -22,13 +22,13 @@ class Nucleotide(Enum):
     H = "H"
     V = "V"
 
+
+
     
     @classmethod
     def from_string(cls, label: str)-> Nucleotide|None:
-        try:
-            return Nucleotide(label.upper())
-        except ValueError:
-            return None
+        return _CHAR_TO_NUC.get(label.upper())
+
 
     @classmethod
     def parse_string(cls, seq:str, default_value:None|Nucleotide=None)-> list[Nucleotide]:
@@ -56,6 +56,32 @@ class Nucleotide(Enum):
     def matches(self, other:Nucleotide) -> bool:
         bases = _AMBIGUITY_TO_CONSTIUENT.get(self, {})
         return other in bases
+
+
+_CHAR_TO_NUC ={
+    "A" : Nucleotide.A,
+    "C": Nucleotide.C,
+    "G": Nucleotide.G,
+    "T": Nucleotide.T,
+    "N": Nucleotide.N,
+    "-": Nucleotide.GAP,
+    "R": Nucleotide.R,
+    "Y": Nucleotide.Y,
+    "S": Nucleotide.S,
+    "W": Nucleotide.W,
+    "K": Nucleotide.K,
+    "M": Nucleotide.M,
+    "B": Nucleotide.B,
+    "D": Nucleotide.D,
+    "H": Nucleotide.H,
+    "V": Nucleotide.V,
+
+    #consed gap
+    "*": Nucleotide.GAP,
+
+    # treat X as N
+    "X": Nucleotide.N
+}
 
 _REVERSE_COMPLEMENT_MAPPING = {
                 Nucleotide.T:  Nucleotide.A,

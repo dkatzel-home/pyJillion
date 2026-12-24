@@ -4,6 +4,7 @@ import re
 from collections.abc import Iterable
 from functools import lru_cache
 from .utils import is_iterable_instance
+from typing import ClassVar
 
 class CoordinateSystem(Enum):
     ZERO_BASED = auto()
@@ -94,11 +95,17 @@ class RegionBuilder:
 
 
 class Region:
+
+    EMPTY: ClassVar["Region"]
+
     def __init__(self, begin, end, coordinate_system: CoordinateSystem = CoordinateSystem.ZERO_BASED):
         self.begin = coordinate_system.get_begin(begin)
         self.end = coordinate_system.get_end(end)
         if(end < begin-1):
             raise ValueError(f"End position {end} cannot make a negative length from begin position {begin}")
+
+    
+
     @classmethod
     def create_empty_of(cls, begin:int) -> Region:
         return cls(begin, begin-1)
@@ -228,6 +235,8 @@ def merge_regions(regions: list[Region]) -> list[Region]:
         else:
             merged.append(current)
     return merged
+
+Region.EMPTY = Region(0,-1)
 
 def create_inclusive_region(regions: Iterable[Region]) -> Region:
     it = iter(regions)

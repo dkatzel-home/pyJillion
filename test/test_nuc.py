@@ -256,7 +256,8 @@ def test_trim_Space_Based():
     ("ACGT T", "ACGTT"),
     ("ACGT\tT", "ACGTT"),
     ("ACGT\nT", "ACGTT"),
-    ("ACGTXT", "ACGTT"),
+    ("ACGTXT", "ACGTNT"),
+    ("ACGTJT", "ACGTT"),
     ]
 )
 
